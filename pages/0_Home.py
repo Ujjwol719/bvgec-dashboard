@@ -73,3 +73,5 @@ with c2:
     st.caption("BVGEC's fixed price next to Alberta's changing market price.")
     st.page_link("pages/4_Prediction.py", label="Prediction", icon=":material/insights:")
     st.caption("What each site should make in a normal month, to spot snow or faults early.")
+st.page_link("pages/5_Ask_the_Data.py", label="Ask the Data", icon=":material/forum:")
+st.caption("Chat with your data: ask a question in plain words and get an answer built from your file.")
