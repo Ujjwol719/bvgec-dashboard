@@ -14,6 +14,7 @@ pages = [
     st.Page("pages/2_Affordability.py", title="Affordability", icon=":material/payments:"),
     st.Page("pages/3_CO2_Avoided.py", title="CO₂ Avoided", icon=":material/eco:"),
     st.Page("pages/4_Prediction.py", title="Prediction", icon=":material/insights:"),
+    st.Page("pages/5_Ask_the_Data.py", title="Ask the Data", icon=":material/forum:"),
 ]
 nav = st.navigation(pages)
 
