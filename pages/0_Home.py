@@ -1,1 +1,75 @@
+import plotly.express as px
+import streamlit as st
+from style import page_header, card, cards, how_to_read, style_fig, COLORS, AMBER, GREEN, SKY
+from utils import TEMPLATE
+from calc import headline, yearly, latest_full_year
 
+page_header(
+    "SDG 7 · Affordable and clean energy",
+    "Clean energy from community roofs",
+    "Bow Valley Green Energy Cooperative is a volunteer-run solar co-op in Alberta. It puts solar panels "
+    "on community buildings in Canmore, Exshaw and Calgary, and each building pays a fixed price for the "
+    "power. This dashboard shows how much clean energy those roofs make, what it costs, and how much "
+    "CO₂ it keeps out of the air.")
+
+df = st.session_state.get("df")
+
+# ---------- before a file is uploaded: welcome screen ----------
+if df is None:
+    st.markdown("<div class='hero'><div class='big'>Welcome! Let's look at some sunshine.</div>"
+                "<div class='small'>Upload a CSV with your monthly solar data and every page fills in by itself. "
+                "Nothing is saved: your file is only used while this tab is open.</div></div>",
+                unsafe_allow_html=True)
+    c1, c2, c3 = st.columns(3)
+    c1.markdown("<div class='step'><div class='num'>1</div><div class='txt'>Download the template below, "
+                "or use your own file with the same columns.</div></div>", unsafe_allow_html=True)
+    c2.markdown("<div class='step'><div class='num'>2</div><div class='txt'>Upload it in the sidebar "
+                "under <b>Your data</b>.</div></div>", unsafe_allow_html=True)
+    c3.markdown("<div class='step'><div class='num'>3</div><div class='txt'>Explore the pages in the "
+                "menu: production, price, CO₂ and prediction.</div></div>", unsafe_allow_html=True)
+    st.write("")
+    st.download_button("Download the CSV template", TEMPLATE, "bvgec_template.csv", "text/csv")
+    st.stop()
+
+if len(df) == 0:
+    st.warning("Pick at least one site in the sidebar.")
+    st.stop()
+
+# ---------- key finding: clean energy impact ----------
+h = headline(df)
+lf = latest_full_year(df)
+st.subheader("Clean energy impact")
+items = [
+    card("Clean energy made", f"{h['kwh']:,.0f} kWh",
+         f"{h['sites']} sites · {h['months']} months in this file", AMBER),
+    card("CO₂ avoided", f"{h['co2_g']:,.0f} g", "kWh × grams of CO₂ per kWh from Alberta's grid",
+         GREEN, tip=f"That's {h['co2_t']:,.1f} tonnes (1 tonne = 1,000,000 g)"),
+]
+if lf:
+    items.append(card(f"CO₂ avoided in {lf['year']}", f"{lf['co2_g']:,.0f} g",
+                      f"Latest full year · {lf['kwh']:,.0f} kWh", SKY,
+                      tip=f"That's {lf['co2_t']:,.1f} tonnes"))
+cards(items)
+
+y = yearly(df)
+fig = px.bar(y, x="year", y="co2_g", color="site_name", color_discrete_map=COLORS,
+             labels={"year": "", "co2_g": "Grams of CO₂ avoided", "site_name": "Site"},
+             hover_data={"kwh": ":,.0f", "co2_g": ":,.0f"})
+fig.update_xaxes(type="category")
+st.plotly_chart(style_fig(fig, 380))
+how_to_read("each bar is one year, split by site. Taller means more CO₂ kept out of the air. "
+            "Sites joined at different times, so early years are smaller.")
+
+# ---------- what's on each page ----------
+st.subheader("Explore the dashboard")
+c1, c2 = st.columns(2)
+with c1:
+    st.page_link("pages/1_Production.py", label="Production", icon=":material/solar_power:")
+    st.caption("How much each site makes every month, and why summer beats winter.")
+    st.page_link("pages/3_CO2_Avoided.py", label="CO₂ Avoided", icon=":material/eco:")
+    st.caption("Grams of CO₂ kept out of the air each year, next to the kWh made.")
+with c2:
+    st.page_link("pages/2_Affordability.py", label="Affordability", icon=":material/payments:")
+    st.caption("BVGEC's fixed price next to Alberta's changing market price.")
+    st.page_link("pages/4_Prediction.py", label="Prediction", icon=":material/insights:")
+    st.caption("What each site should make in a normal month, to spot snow or faults early.")
