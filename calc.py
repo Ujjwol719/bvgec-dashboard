@@ -111,3 +111,37 @@ def error_by_site(df):
                      "Off by (kWh a month)": round(off),
                      "% of a typical month": round(off / g["kwh"].mean() * 100)})
     return pd.DataFrame(rows)
+
+
+def latest_full_year(df):
+    # newest year where the file has all 12 months (for the home page card)
+    counts = df.groupby("year")["month"].nunique()
+    full = counts[counts == 12]
+    if len(full) == 0:
+        return None
+    y = int(full.index.max())
+    d = df[df["year"] == y]
+    return {"year": y, "kwh": d["kwh"].sum(), "co2_g": d["co2_g"].sum(), "co2_t": d["co2_kg"].sum() / 1000}
+
+
+def model_check(df, col="predicted_kwh_with_weather"):
+    # only if the file has model predictions: compare model and simple estimate on the same months
+    if col not in df.columns:
+        return None
+    d = df.copy()
+    d["pred"] = pd.to_numeric(d[col], errors="coerce")
+    # fair check: the simple estimate here leaves out months BVGEC noted as odd
+    # (partial, fuse problem, estimated), same as in our notebook
+    clean = d[d["note"] == ""]
+    est = []
+    for _, r in d.iterrows():
+        past = clean[(clean["site_name"] == r["site_name"]) & (clean["month"] == r["month"]) & (clean["year"] < r["year"])]
+        est.append(past["kwh"].mean() if len(past) > 0 else None)
+    d["est"] = pd.to_numeric(pd.Series(est, index=d.index), errors="coerce")
+    d = d.dropna(subset=["pred", "est"])
+    if len(d) == 0:
+        return None
+    model_off = (d["kwh"] - d["pred"]).abs().mean()
+    est_off = (d["kwh"] - d["est"]).abs().mean()
+    return {"months": len(d), "model_off": model_off, "est_off": est_off,
+            "better_pct": (est_off - model_off) / est_off * 100, "rows": d}
