@@ -6,7 +6,7 @@
 Built by **Team Yellow** for **CMPT 3835 – ML Work Integrated Project II** (NorQuest College), supporting
 **UN SDG 7: Affordable and Clean Energy**.
 
-> 🔗 **Live app:** `<add your Streamlit Cloud link here>`
+> 🔗 **Live app:** `<https://bvgec-dashboard-u5muesduaquljpytyhpmmu.streamlit.app/>`
 
 ---
 
