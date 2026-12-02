@@ -13,16 +13,16 @@ st.write(
 
 h = headline(df)
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Clean energy made", f"{h['mwh']:,.0f} MWh")
-c2.metric("CO₂ avoided", f"{h['co2_t']:,.0f} tonnes")
+c1.metric("Clean energy made", f"{h['kwh']:,.0f} kWh")
+c2.metric("CO₂ avoided", f"{h['co2_g']:,.0f} g", help=f"That's {h['co2_t']:,.1f} tonnes (1 tonne = 1,000,000 g)")
 c3.metric("Solar sites", h["sites"])
 c4.metric("Months tracked", h["months"])
-st.caption("CO₂ avoided = electricity made × how much CO₂ Alberta's grid released per kWh that year.")
+st.caption("CO₂ avoided (g) = electricity made (kWh) × grams of CO₂ Alberta's grid released per kWh that year.")
 
 st.subheader("Clean energy made each year")
 y = yearly(df)
-fig = px.bar(y, x="year", y="mwh", color="site_name", color_discrete_map=COLORS,
-             labels={"year": "Year", "mwh": "MWh", "site_name": "Site"})
+fig = px.bar(y, x="year", y="kwh", color="site_name", color_discrete_map=COLORS,
+             labels={"year": "Year", "kwh": "kWh", "site_name": "Site"})
 fig.update_xaxes(type="category")
 st.plotly_chart(fig)
 st.caption("Sites joined at different times, so early years are smaller.")

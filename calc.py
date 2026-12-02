@@ -50,6 +50,7 @@ def prepare(raw):
     if "co2_avoided_kg" not in df.columns:
         df["co2_avoided_kg"] = df["kwh"] * df["grid"] / 1000
     df["co2_kg"] = pd.to_numeric(df["co2_avoided_kg"], errors="coerce").fillna(0)
+    df["co2_g"] = df["co2_kg"] * 1000   # grams = kWh x grid g/kWh
 
     for c in ["rate_per_kwh", "pool_price_kwh"]:
         if c in df.columns:
@@ -63,7 +64,9 @@ def prepare(raw):
 
 def headline(df):
     return {
+        "kwh": df["kwh"].sum(),
         "mwh": df["kwh"].sum() / 1000,
+        "co2_g": df["co2_g"].sum(),
         "co2_t": df["co2_kg"].sum() / 1000,
         "sites": df["site_name"].nunique(),
         "months": df["date"].nunique(),
@@ -85,7 +88,8 @@ def summer_vs_winter(df):
 
 
 def yearly(df):
-    y = df.groupby(["year", "site_name"], as_index=False).agg(kwh=("kwh", "sum"), co2_kg=("co2_kg", "sum"))
+    y = df.groupby(["year", "site_name"], as_index=False).agg(kwh=("kwh", "sum"), co2_kg=("co2_kg", "sum"),
+                                                          co2_g=("co2_g", "sum"))
     y["mwh"] = y["kwh"] / 1000
     y["co2_t"] = y["co2_kg"] / 1000
     return y
