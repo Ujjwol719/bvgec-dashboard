@@ -8,14 +8,18 @@ st.write("Every kWh made on a BVGEC roof is a kWh that didn't have to come from 
          "which still burns a lot of natural gas.")
 
 h = headline(df)
-st.metric("CO₂ avoided", f"{h['co2_t']:,.0f} tonnes")
+m1, m2 = st.columns(2)
+m1.metric("Clean energy made", f"{h['kwh']:,.0f} kWh")
+m2.metric("CO₂ avoided", f"{h['co2_g']:,.0f} g", help=f"That's {h['co2_t']:,.1f} tonnes (1 tonne = 1,000,000 g)")
+st.caption("Example: 1,000 kWh in 2024 × 335 g per kWh = 335,000 g of CO₂ avoided.")
 
 c1, c2 = st.columns(2)
 with c1:
     st.subheader("CO₂ avoided each year")
     y = yearly(df)
-    fig = px.bar(y, x="year", y="co2_t", color="site_name", color_discrete_map=COLORS,
-                 labels={"year": "Year", "co2_t": "Tonnes of CO₂", "site_name": "Site"})
+    fig = px.bar(y, x="year", y="co2_g", color="site_name", color_discrete_map=COLORS,
+                 labels={"year": "Year", "co2_g": "Grams of CO₂", "site_name": "Site"},
+                 hover_data={"kwh": ":,.0f", "co2_g": ":,.0f"})
     fig.update_xaxes(type="category")
     st.plotly_chart(fig)
 
