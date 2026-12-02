@@ -2,7 +2,7 @@
 
 Streamlit dashboard for Bow Valley Green Energy Cooperative (CMPT 3835 WIL 2, Team Yellow).
 
-Pages: Home, Production, Affordability, CO2 Avoided, Prediction. Theme: dark "alpine sunrise" (.streamlit/config.toml + style.py). app.py is the router (st.navigation).
+Pages: Home, Production, Affordability, CO2 Avoided, Prediction, Ask the Data (RAG chatbot: all-MiniLM-L6-v2 retrieval + google/flan-t5-base answers, built from the uploaded file). Theme: dark "alpine sunrise" (.streamlit/config.toml + style.py). app.py is the router (st.navigation).
 
 No data is stored in this repo. Upload a CSV in the sidebar to see the dashboard;
 it stays in your browser session only.
