@@ -3,8 +3,8 @@
 **Community solar, measured.** A Streamlit dashboard and machine learning project for
 **Bow Valley Green Energy Cooperative (BVGEC)**, a volunteer-run solar co-op in Alberta, Canada.
 
-Built by **Team Yellow** for **CMPT 3835 – ML Work Integrated Project II** (NorQuest College), supporting
-**UN SDG 7: Affordable and Clean Energy**.
+Built by **Team Yellow** for **CMPT 3835 – ML Work Integrated Project II** (NorQuest College), predicting monthly
+solar generation and the **CO₂ it saves compared with Alberta's grid** (also supports UN SDG 7).
 
 > 🔗 **Live app:** https://bvgec-dashboard-u5muesduaquljpytyhpmmu.streamlit.app/
 ---
@@ -15,7 +15,7 @@ BVGEC puts solar panels on community buildings in Canmore, Exshaw and Calgary, a
 fixed price for the power. This project answers three questions:
 
 1. **How much clean energy does each site make?** Monthly kWh for 4 sites: Baymag, I-Place, RCMUC and TBT.
-2. **How much CO₂ does it keep out of the air?** CO₂ avoided = kWh × Alberta grid emissions.
+2. **How much CO₂ does it save vs Alberta's grid?** CO₂ saved = kWh × (grid − 41 g solar).
 3. **Can we predict a month's production?** Machine learning models compared against a simple baseline.
 
 ---
@@ -24,10 +24,10 @@ fixed price for the power. This project answers three questions:
 
 | Page | What you'll find |
 |---|---|
-| 🏠 **Home** | Clean energy impact: total kWh, CO₂ avoided (grams, tonnes on hover), CO₂ in the latest full year, and a guide to every page |
+| 🏠 **Home** | Clean energy impact: total kWh, CO₂ saved vs grid (grams, tonnes on hover), CO₂ in the latest full year, and a guide to every page |
 | ⚡ **Production** | Monthly kWh per site, a typical year, summer vs winter, best month, snow months |
 | 💲 **Affordability** | BVGEC's fixed price next to Alberta's wholesale market price (AESO) |
-| 🌍 **CO₂ Avoided** | Grams of CO₂ avoided per year next to kWh, and how Alberta's grid is getting cleaner |
+| 🌍 **CO₂ Saved** | Grams of CO₂ saved per year next to kWh, and how Alberta's grid is getting cleaner |
 | 🔮 **Prediction** | How close a simple estimate gets, and (if the file has predictions) our model vs the simple estimate |
 | 💬 **Ask the Data** | A RAG chatbot: ask questions in plain words and get answers built from your uploaded file |
 
@@ -71,8 +71,10 @@ For public demos, use the synthetic demo file (`BVGEC_demo_solar_data.csv`). It 
 
 A blank template can be downloaded from the sidebar ("What should my CSV look like?").
 
-**CO₂ formula:** CO₂ avoided (g) = kWh × grid g CO₂/kWh. Grid factors from the Government of Alberta:
-459 (2022), 420 (2023), 335 (2024); 2025–2026 reuse 335 until a newer value is published.
+**CO₂ formula:** CO₂ saved (g) = kWh × (grid − solar) g CO₂/kWh. Grid factors (generation intensity) from the
+Government of Alberta, based on Canada's 2026 National Inventory Report: 459 (2022), 420 (2023), 335 (2024);
+2025–2026 reuse 335 until a newer value is published. Solar = 41 g/kWh, the IPCC (2014) lifecycle median for
+rooftop PV (all 4 BVGEC sites are rooftop).
 
 ---
 
@@ -114,7 +116,7 @@ The analysis was done in three Colab notebooks (kept private because of the NDA)
 | **A**: next-month forecast (no weather) | Ridge (tuned) | 955 kWh | 7.8% better |
 | **B**: expected vs actual (with real sunlight) | Ridge (tuned) | 551 kWh | **46.8% better ✔** (goal: 10%) |
 
-CO₂ avoided in 2025: **121.5 t actual**, 118.2 t predicted (experiment B).
+CO₂ saved vs grid in 2025: **106.6 t actual**, 103.7 t predicted (experiment B).
 
 ---
 

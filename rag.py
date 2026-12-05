@@ -19,8 +19,10 @@ def build_docs(df):
     docs["about"] = (
         "Bow Valley Green Energy Cooperative (BVGEC) is a volunteer-run solar co-op in Alberta. "
         "It puts solar panels on community buildings and each building pays a fixed price for the power. "
-        "This dashboard supports SDG 7, affordable and clean energy. "
-        "CO2 avoided (grams) = kWh x grams of CO2 per kWh from Alberta's grid. "
+        "This dashboard predicts monthly solar generation and the CO2 it saves compared with Alberta's grid. "
+        "It also supports SDG 7, affordable and clean energy. "
+        "CO2 saved (grams) = kWh x (Alberta grid grams per kWh - 41 grams for solar). "
+        "41 g/kWh is the IPCC 2014 lifecycle value for rooftop solar; all 4 BVGEC sites are rooftop. "
         "Grid factors from the Government of Alberta: 459 g/kWh in 2022, 420 in 2023, 335 in 2024, "
         "and 2025-2026 reuse 335. "
         "The simple estimate for a month is the average of the same month in that site's earlier years."
@@ -30,7 +32,7 @@ def build_docs(df):
         f"In total, the uploaded file has {h['sites']} sites and {h['months']} months, "
         f"from {start:%B %Y} to {end:%B %Y}. "
         f"Total clean energy made: {h['kwh']:,.0f} kWh. "
-        f"Total CO2 avoided: {h['co2_g']:,.0f} grams, which is {h['co2_t']:,.1f} tonnes. "
+        f"Total CO2 saved vs the grid: {h['co2_g']:,.0f} grams, which is {h['co2_t']:,.1f} tonnes. "
         f"Sites: {', '.join(sorted(df['site_name'].unique()))}."
     )
 

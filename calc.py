@@ -3,8 +3,11 @@ import pandas as pd
 # only these 4 columns are a must, the rest get filled in if missing
 NEEDED = ["site_name", "year", "month", "actual_generation_kwh"]
 
-# alberta grid emissions, g co2 per kwh (Government of Alberta), 2025-26 reuse 2024
+# alberta grid generation intensity, g co2 per kwh (Government of Alberta / NIR 2026), 2025-26 reuse 2024
 GRID = {2019: 629, 2020: 578, 2021: 506, 2022: 459, 2023: 420, 2024: 335, 2025: 335, 2026: 335}
+
+# solar isn't zero: panels have lifecycle emissions (IPCC 2014, rooftop median). all 4 sites are rooftop
+SOLAR = 41
 
 SUMMER = [6, 7, 8]
 WINTER = [12, 1, 2]
@@ -48,9 +51,9 @@ def prepare(raw):
     df["grid"] = pd.to_numeric(df["grid_g_co2_per_kwh"], errors="coerce")
 
     if "co2_avoided_kg" not in df.columns:
-        df["co2_avoided_kg"] = df["kwh"] * df["grid"] / 1000
+        df["co2_avoided_kg"] = df["kwh"] * (df["grid"] - SOLAR) / 1000
     df["co2_kg"] = pd.to_numeric(df["co2_avoided_kg"], errors="coerce").fillna(0)
-    df["co2_g"] = df["co2_kg"] * 1000   # grams = kWh x grid g/kWh
+    df["co2_g"] = df["co2_kg"] * 1000   # grams = kWh x (grid - solar) g/kWh
 
     for c in ["rate_per_kwh", "pool_price_kwh"]:
         if c in df.columns:
