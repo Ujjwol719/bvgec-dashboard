@@ -1,5 +1,5 @@
 import streamlit as st
-from style import page_header, how_to_read
+from style import page_header, how_to_read, card, cards, AMBER, GREEN, SKY
 from utils import need_data
 from rag import build_docs, make_prompt, EMBED_MODEL, LLM_MODEL
 
@@ -30,6 +30,11 @@ except Exception as e:
 
 # ---------- documents from the uploaded file + their embeddings ----------
 docs = build_docs(df, st.session_state.get("data"))
+cards([
+    card("Facts the bot can search", f"{len(docs)}", "built from your file", AMBER),
+    card("Data covers", f"{df['date'].min():%b %Y} – {df['date'].max():%b %Y}", f"{df['site_name'].nunique()} sites", GREEN),
+    card("Can also answer", "Next 12 months", "estimated energy and CO₂", SKY),
+])
 key = tuple(sorted(docs.items()))          # changes when the file or site filter changes
 if st.session_state.get("rag_key") != key:
     st.session_state.rag_key = key

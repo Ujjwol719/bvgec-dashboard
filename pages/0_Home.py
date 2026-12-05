@@ -1,7 +1,7 @@
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from style import page_header, card, cards, how_to_read, style_fig, COLORS, AMBER, GREEN, SKY
+from style import page_header, card, cards, how_to_read, style_fig, add_totals, COLORS, AMBER, GREEN, SKY
 from utils import TEMPLATE
 from calc import headline, yearly, latest_full_year, forecast
 
@@ -72,6 +72,7 @@ if len(f) > 0:
 fig0 = px.bar(both, x="date", y="kwh", color="what", color_discrete_map={"Real": GREEN, "Estimate": SKY},
               labels={"date": "", "kwh": "kWh (all selected sites)", "what": ""},
               hover_data={"kwh": ":,.0f"})
+add_totals(fig0, both, "date", "kwh")
 st.plotly_chart(style_fig(fig0, 380))
 how_to_read("green bars are what the roofs really made. Blue bars are our estimate for the next 12 months, "
             "based on past years and normal weather. Sites that stopped reporting aren't in the estimate. "
@@ -98,6 +99,7 @@ fig = px.bar(y, x="year", y="co2_g", color="site_name", color_discrete_map=COLOR
              labels={"year": "", "co2_g": "Grams of CO₂ saved", "site_name": "Site"},
              hover_data={"kwh": ":,.0f", "co2_g": ":,.0f"})
 fig.update_xaxes(type="category")
+add_totals(fig, y, "year", "co2_g")
 st.plotly_chart(style_fig(fig, 380))
 how_to_read("each bar is one year, split by site. Taller means more CO₂ kept out of the air. "
             "Sites joined at different times, so early years are smaller.")

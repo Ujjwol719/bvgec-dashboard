@@ -1,6 +1,6 @@
 import plotly.express as px
 import streamlit as st
-from style import page_header, card, cards, how_to_read, style_fig, AMBER, GREEN, SKY, COLORS
+from style import page_header, card, cards, how_to_read, style_fig, add_totals, AMBER, GREEN, SKY, COLORS
 from utils import need_data
 from calc import estimate_error, error_by_site, model_check, forecast
 
@@ -75,6 +75,7 @@ else:
     fig4 = px.bar(f, x="date", y="kwh", color="site_name", color_discrete_map=COLORS,
                   labels={"date": "", "kwh": "Expected kWh", "site_name": "Site"},
                   hover_data={"kwh": ":,.0f", "co2_g": ":,.0f", "source": True})
+    add_totals(fig4, f, "date", "kwh")
     st.plotly_chart(style_fig(fig4))
     how_to_read("these are <b>estimates, not measured values</b>. Each month is the average of the same month "
                 "in earlier years (months BVGEC noted as odd are left out), unless your file has a "

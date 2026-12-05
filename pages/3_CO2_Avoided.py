@@ -1,6 +1,6 @@
 import plotly.express as px
 import streamlit as st
-from style import page_header, card, cards, how_to_read, style_fig, COLORS, AMBER, GREEN
+from style import page_header, card, cards, how_to_read, style_fig, add_totals, COLORS, AMBER, GREEN
 from utils import need_data
 from calc import headline, yearly
 
@@ -25,6 +25,7 @@ with c1:
                  labels={"year": "", "co2_g": "Grams of CO₂", "site_name": "Site"},
                  hover_data={"kwh": ":,.0f", "co2_g": ":,.0f"})
     fig.update_xaxes(type="category")
+    add_totals(fig, y, "year", "co2_g")
     st.plotly_chart(style_fig(fig))
     how_to_read("each bar is one year, split by site. Hover a bar to see the kWh behind it.")
 
