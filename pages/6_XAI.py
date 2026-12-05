@@ -22,21 +22,23 @@ cards([
 ])
 
 
-def bar(d, title):
+def bar(d):
     fig = px.bar(d, x="share", y="factor", orientation="h", text="share", color="factor",
                  color_discrete_map=colors, labels={"share": "% of what drives the prediction", "factor": ""})
     fig.update_traces(texttemplate="%{text:.0f}%", textposition="outside")
-    fig.update_layout(showlegend=False, title=title)
-    fig.update_xaxes(range=[0, 115])
+    fig.update_layout(showlegend=False)
+    fig.update_xaxes(range=[0, 130])   # room for the % label
     fig.update_yaxes(categoryorder="total ascending")
     return style_fig(fig, 320)
 
 
 c1, c2 = st.columns(2)
 with c1:
-    st.plotly_chart(bar(with_weather, "Checking a month (we know the sunlight)"))
+    st.markdown("**Checking a month (we know the sunlight)**")
+    st.plotly_chart(bar(with_weather))
 with c2:
-    st.plotly_chart(bar(no_weather, "Forecasting next month (no weather yet)"))
+    st.markdown("**Forecasting next month (no weather yet)**")
+    st.plotly_chart(bar(no_weather))
 how_to_read("each bar shows how much that factor drives the prediction; each chart adds up to 100%. "
             "Left: our best model, used to check if a site made what it should. Right: our forecast model, "
             "used to plan ahead before the weather is known.")
