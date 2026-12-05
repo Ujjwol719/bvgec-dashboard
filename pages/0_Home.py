@@ -1,8 +1,9 @@
+import pandas as pd
 import plotly.express as px
 import streamlit as st
 from style import page_header, card, cards, how_to_read, style_fig, COLORS, AMBER, GREEN, SKY
 from utils import TEMPLATE
-from calc import headline, yearly, latest_full_year
+from calc import headline, yearly, latest_full_year, forecast
 
 page_header(
     "Bow Valley Green Energy Cooperative",
@@ -45,6 +46,36 @@ if df is None:
 if len(df) == 0:
     st.warning("Pick at least one site in the sidebar.")
     st.stop()
+
+# ---------- energy now vs next 12 months ----------
+last = df["date"].max()
+past = df[df["date"] > last - pd.DateOffset(months=12)]
+f = forecast(df, 12, st.session_state.get("data"))
+
+st.subheader("How much energy BVGEC makes: now and next 12 months")
+items = [card("Last 12 months (real)", f"{past['kwh'].sum():,.0f} kWh",
+              f"{past['date'].min():%b %Y} to {last:%b %Y}", GREEN)]
+if len(f) > 0:
+    items.append(card("Next 12 months (estimate)", f"{f['kwh'].sum():,.0f} kWh",
+                      f"{f['date'].min():%b %Y} to {f['date'].max():%b %Y}", SKY))
+    items.append(card("CO₂ saved next 12 months", f"{f['co2_g'].sum():,.0f} g", "estimate, compared with Alberta's grid",
+                      AMBER, tip=f"That's {f['co2_g'].sum() / 1e6:,.1f} tonnes"))
+cards(items)
+
+pm = past.groupby("date", as_index=False)["kwh"].sum()
+pm["what"] = "Real"
+both = pm
+if len(f) > 0:
+    fm = f.groupby("date", as_index=False)["kwh"].sum()
+    fm["what"] = "Estimate"
+    both = pd.concat([pm, fm])
+fig0 = px.bar(both, x="date", y="kwh", color="what", color_discrete_map={"Real": GREEN, "Estimate": SKY},
+              labels={"date": "", "kwh": "kWh (all selected sites)", "what": ""},
+              hover_data={"kwh": ":,.0f"})
+st.plotly_chart(style_fig(fig0, 380))
+how_to_read("green bars are what the roofs really made. Blue bars are our estimate for the next 12 months, "
+            "based on past years and normal weather. Sites that stopped reporting aren't in the estimate. "
+            "More detail is on the <b>Prediction</b> page.")
 
 # ---------- key finding: clean energy impact ----------
 h = headline(df)
