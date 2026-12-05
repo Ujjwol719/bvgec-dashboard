@@ -97,3 +97,23 @@ def style_fig(fig, height=430):
     fig.update_xaxes(gridcolor=LINE, zeroline=False)
     fig.update_yaxes(gridcolor=LINE, zeroline=False)
     return fig
+
+
+def short(v):
+    # 12345 -> 12.3k, 1234567 -> 1.2M so labels fit on the bars
+    if abs(v) >= 1e6:
+        return f"{v / 1e6:.1f}M"
+    if abs(v) >= 1e3:
+        return f"{v / 1e3:.1f}k"
+    return f"{v:.0f}"
+
+
+def add_totals(fig, data, x, y, max_bars=24):
+    # write the total on top of each (stacked) bar. too many bars = labels overlap, so skip then
+    t = data.groupby(x, as_index=False)[y].sum()
+    if len(t) == 0 or len(t) > max_bars:
+        return fig
+    fig.add_scatter(x=t[x], y=t[y], text=[short(v) for v in t[y]], mode="text", textposition="top center",
+                    textfont=dict(size=13, color=TEXT), showlegend=False, hoverinfo="skip")
+    fig.update_yaxes(range=[0, t[y].max() * 1.15])   # room for the labels
+    return fig
