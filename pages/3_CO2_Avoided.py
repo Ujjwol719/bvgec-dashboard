@@ -61,5 +61,5 @@ with c2:
     fig2.update_xaxes(type="category")
     st.plotly_chart(style_fig(fig2))
     how_to_read("grams of CO₂ Alberta's grid released per kWh (Government of Alberta). "
-                "2025 reuses the 2024 value. Solar is counted at 41 g per kWh over its life "
+                "2025 and 2026 reuse the 2024 value. Solar is counted at 41 g per kWh over its life "
                 "(IPCC 2014, rooftop panels).")
