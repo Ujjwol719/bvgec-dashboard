@@ -5,7 +5,7 @@ from utils import TEMPLATE
 from calc import headline, yearly, latest_full_year
 
 page_header(
-    "SDG 7 · Affordable and clean energy",
+    "Solar generation & CO₂ savings",
     "Clean energy from community roofs",
     "Bow Valley Green Energy Cooperative is a volunteer-run solar co-op in Alberta. It puts solar panels "
     "on community buildings in Canmore, Exshaw and Calgary, and each building pays a fixed price for the "
@@ -42,18 +42,18 @@ st.subheader("Clean energy impact")
 items = [
     card("Clean energy made", f"{h['kwh']:,.0f} kWh",
          f"{h['sites']} sites · {h['months']} months in this file", AMBER),
-    card("CO₂ avoided", f"{h['co2_g']:,.0f} g", "kWh × grams of CO₂ per kWh from Alberta's grid",
+    card("CO₂ saved vs grid", f"{h['co2_g']:,.0f} g", "kWh × (Alberta grid − 41 g solar) per kWh",
          GREEN, tip=f"That's {h['co2_t']:,.1f} tonnes (1 tonne = 1,000,000 g)"),
 ]
 if lf:
-    items.append(card(f"CO₂ avoided in {lf['year']}", f"{lf['co2_g']:,.0f} g",
+    items.append(card(f"CO₂ saved in {lf['year']}", f"{lf['co2_g']:,.0f} g",
                       f"Latest full year · {lf['kwh']:,.0f} kWh", SKY,
                       tip=f"That's {lf['co2_t']:,.1f} tonnes"))
 cards(items)
 
 y = yearly(df)
 fig = px.bar(y, x="year", y="co2_g", color="site_name", color_discrete_map=COLORS,
-             labels={"year": "", "co2_g": "Grams of CO₂ avoided", "site_name": "Site"},
+             labels={"year": "", "co2_g": "Grams of CO₂ saved", "site_name": "Site"},
              hover_data={"kwh": ":,.0f", "co2_g": ":,.0f"})
 fig.update_xaxes(type="category")
 st.plotly_chart(style_fig(fig, 380))
@@ -66,7 +66,7 @@ c1, c2 = st.columns(2)
 with c1:
     st.page_link("pages/1_Production.py", label="Production", icon=":material/solar_power:")
     st.caption("How much each site makes every month, and why summer beats winter.")
-    st.page_link("pages/3_CO2_Avoided.py", label="CO₂ Avoided", icon=":material/eco:")
+    st.page_link("pages/3_CO2_Avoided.py", label="CO₂ Saved", icon=":material/eco:")
     st.caption("Grams of CO₂ kept out of the air each year, next to the kWh made.")
 with c2:
     st.page_link("pages/2_Affordability.py", label="Affordability", icon=":material/payments:")
