@@ -1,8 +1,8 @@
 import plotly.express as px
 import streamlit as st
-from style import page_header, card, cards, how_to_read, style_fig, AMBER, GREEN, SKY
+from style import page_header, card, cards, how_to_read, style_fig, AMBER, GREEN, SKY, COLORS
 from utils import need_data
-from calc import estimate_error, error_by_site, model_check
+from calc import estimate_error, error_by_site, model_check, forecast
 
 page_header("Prediction", "How well can we estimate a month?",
             "Our simple estimate for a month is the <b>average of the same month in that site's earlier "
@@ -56,3 +56,31 @@ st.subheader("By site")
 st.dataframe(error_by_site(e), hide_index=True)
 how_to_read("big misses are mostly winter months, likely snow, which a simple average can't see coming. "
             "That's why our model adds weather.")
+
+# ---------- the future: next 3, 6 or 12 months ----------
+st.subheader("What's coming: the next few months")
+n = st.select_slider("How far ahead?", options=[3, 6, 12], value=12, format_func=lambda x: f"{x} months")
+f = forecast(df, n, st.session_state.get("data"))
+if len(f) == 0:
+    st.info("Not enough history to estimate future months for the selected sites.")
+else:
+    start, end = f["date"].min(), f["date"].max()
+    how = ", ".join(sorted(f["source"].unique()))
+    cards([
+        card("Expected clean energy", f"{f['kwh'].sum():,.0f} kWh", f"{start:%b %Y} to {end:%b %Y}", AMBER),
+        card("Expected CO₂ saved vs grid", f"{f['co2_g'].sum():,.0f} g",
+             f"kWh × ({f['grid'].iloc[-1]:.0f} − 41) g", GREEN, tip=f"That's {f['co2_g'].sum() / 1e6:,.1f} tonnes"),
+        card("Based on", how, f"{f['site_name'].nunique()} sites still reporting", SKY),
+    ])
+    fig4 = px.bar(f, x="date", y="kwh", color="site_name", color_discrete_map=COLORS,
+                  labels={"date": "", "kwh": "Expected kWh", "site_name": "Site"},
+                  hover_data={"kwh": ":,.0f", "co2_g": ":,.0f", "source": True})
+    st.plotly_chart(style_fig(fig4))
+    how_to_read("these are <b>estimates, not measured values</b>. Each month is the average of the same month "
+                "in earlier years (months BVGEC noted as odd are left out), unless your file has a "
+                "<b>forecast_kwh</b> column from our model. It assumes normal weather and no new sites. "
+                "Sites that stopped reporting are left out. Future CO₂ uses the latest grid value.")
+
+    t = f.groupby("site_name", as_index=False).agg(kwh=("kwh", "sum"), co2_g=("co2_g", "sum"))
+    t.columns = ["Site", "Expected kWh", "Expected CO₂ saved (g)"]
+    st.dataframe(t.round(0), hide_index=True)

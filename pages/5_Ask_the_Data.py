@@ -29,7 +29,7 @@ except Exception as e:
     st.stop()
 
 # ---------- documents from the uploaded file + their embeddings ----------
-docs = build_docs(df)
+docs = build_docs(df, st.session_state.get("data"))
 key = tuple(sorted(docs.items()))          # changes when the file or site filter changes
 if st.session_state.get("rag_key") != key:
     st.session_state.rag_key = key
@@ -63,8 +63,8 @@ if "chat" not in st.session_state:
 st.caption(f"Searching {len(docs)} facts built from your file · models: {EMBED_MODEL} + {LLM_MODEL}")
 
 examples = ["How much clean energy did all sites make in total?",
-            "How much CO2 was avoided in 2024?",
-            "What is Baymag's best month?",
+            "How much CO2 was saved in 2024?",
+            "How much energy will be generated in the next 12 months?",
             "How much did RCMUC make in July 2024?"]
 cols = st.columns(len(examples))
 clicked = None
@@ -79,7 +79,7 @@ for m in st.session_state.chat:
             with st.expander("What the bot read"):
                 st.text(m["context"])
 
-question = st.chat_input("Ask about production, CO₂, prices or a site...") or clicked
+question = st.chat_input("Ask about production, CO₂, prices, a site or the next 12 months...") or clicked
 if question:
     st.session_state.chat.append({"role": "user", "text": question})
     with st.chat_message("user"):
