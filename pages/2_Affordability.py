@@ -1,7 +1,7 @@
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from style import page_header, card, cards, how_to_read, style_fig, COLORS, AMBER, CORAL
+from style import page_header, card, cards, how_to_read, style_fig, COLORS, AMBER, CORAL, GREEN
 from utils import need_data
 
 page_header("Affordability", "A price that never changes",
