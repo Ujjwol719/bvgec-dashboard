@@ -28,7 +28,7 @@ fixed price for the power. This project answers three questions:
 | ⚡ **Production** | Monthly kWh per site, a typical year, summer vs winter, best month, snow months |
 | 💲 **Affordability** | BVGEC's fixed price next to Alberta's wholesale market price (AESO) |
 | 🌍 **CO₂ Saved** | Grams of CO₂ saved per year next to kWh, and how Alberta's grid is getting cleaner |
-| 🔮 **Prediction** | How close a simple estimate gets, and (if the file has predictions) our model vs the simple estimate |
+| 🔮 **Prediction** | How close a simple estimate gets, our model vs the simple estimate (if the file has predictions), and **expected kWh and CO₂ saved for the next 3, 6 or 12 months** |
 | 💬 **Ask the Data** | A RAG chatbot: ask questions in plain words and get answers built from your uploaded file |
 
 Every chart has a short **"How to read this"** note, and each site keeps the same colour on every chart.
@@ -68,6 +68,7 @@ For public demos, use the synthetic demo file (`BVGEC_demo_solar_data.csv`). It 
 | `grid_g_co2_per_kwh`, `co2_avoided_kg` | CO₂ (worked out automatically if missing) |
 | `snow_cover_flag` | 1 if snow covered the panels |
 | `predicted_kwh_with_weather` | Our model's predictions, Prediction page and chatbot |
+| `forecast_kwh` | Model forecasts for **future** months (leave `actual_generation_kwh` empty on those rows); used instead of the same-month average |
 
 A blank template can be downloaded from the sidebar ("What should my CSV look like?").
 
@@ -83,7 +84,7 @@ rooftop PV (all 4 BVGEC sites are rooftop).
 The chatbot uses **Retrieval-Augmented Generation**:
 
 1. **Facts:** `rag.py` turns the uploaded CSV into short text facts: totals, each year, each site, every month,
-   odd months, prices, the model check and a labelled estimate for next year. All maths is done in code, so the
+   odd months, prices, the model check and a labelled estimate for the next 12 months (total, by year and by site). All maths is done in code, so the
    language model only reads numbers and never calculates them.
 2. **Retrieval:** questions and facts are embedded with `all-MiniLM-L6-v2` (sentence-transformers); the 3
    closest facts are found with cosine similarity.
@@ -91,9 +92,10 @@ The chatbot uses **Retrieval-Augmented Generation**:
    there, it says it doesn't know.
 4. **Transparency:** every answer has a **"What the bot read"** box showing the facts it used.
 
-**Future questions** (for example, *"How much energy will be generated next year?"*) get an **estimate,
-not a measured value**. Each month is the average of the same month in earlier years, leaving out odd
-months, and assumes normal weather and no new sites.
+**Future questions** (for example, *"How much energy will be generated in the next 12 months?"*) get an
+**estimate, not a measured value**. If the CSV has `forecast_kwh` rows, those are used; otherwise each month is
+the average of the same month in earlier years, leaving out odd months. It assumes normal weather and no new
+sites, and leaves out sites that stopped reporting. Future CO₂ uses the latest grid value (335 − 41 g/kWh).
 
 > If the app runs out of memory on Streamlit Cloud, change `LLM_MODEL` in `rag.py` to `google/flan-t5-small`.
 

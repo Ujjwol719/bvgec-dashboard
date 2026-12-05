@@ -43,7 +43,8 @@ def upload_box():
     with st.sidebar.expander("What should my CSV look like?"):
         st.write("Must have: " + ", ".join(NEEDED))
         st.write("Nice to have: rate_per_kwh, pool_price_kwh, snow_cover_flag, note, "
-                 "grid_g_co2_per_kwh, co2_avoided_kg, predicted_kwh_with_weather")
+                 "grid_g_co2_per_kwh, co2_avoided_kg, predicted_kwh_with_weather, "
+                 "forecast_kwh (future months: leave actual_generation_kwh empty)")
         st.download_button("Download a template", TEMPLATE, "bvgec_template.csv", "text/csv")
 
     if "data" in st.session_state:

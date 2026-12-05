@@ -1,5 +1,5 @@
 import pandas as pd
-from calc import headline, yearly, model_check
+from calc import headline, yearly, model_check, forecast
 
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
           "October", "November", "December"]
@@ -9,7 +9,7 @@ EMBED_MODEL = "all-MiniLM-L6-v2"
 LLM_MODEL = "google/flan-t5-base"
 
 
-def build_docs(df):
+def build_docs(df, raw=None):
     # turn the uploaded table into short text "documents" the bot can search.
     # we do the maths here, so the model only has to read numbers, not calculate them.
     docs = {}
@@ -40,7 +40,7 @@ def build_docs(df):
     for yr, g in y.groupby("year"):
         parts = [f"{r.site_name} {r.kwh:,.0f} kWh ({r.co2_g:,.0f} g CO2)" for r in g.itertuples()]
         docs[f"year_{yr}"] = (
-            f"In {yr}, all sites together made {g['kwh'].sum():,.0f} kWh and avoided "
+            f"In {yr}, all sites together made {g["kwh"].sum():,.0f} kWh and saved "
             f"{g['co2_g'].sum():,.0f} grams of CO2 ({g['co2_g'].sum() / 1e6:,.1f} tonnes). "
             f"By site in {yr}: " + "; ".join(parts) + "."
         )
@@ -50,7 +50,7 @@ def build_docs(df):
         best, worst = int(by_month.idxmax()), int(by_month.idxmin())
         text = (
             f"{site} has {len(g)} months of data, from {g['date'].min():%B %Y} to {g['date'].max():%B %Y}. "
-            f"{site} made {g['kwh'].sum():,.0f} kWh in total and avoided {g['co2_g'].sum():,.0f} grams of CO2. "
+            f"{site} made {g['kwh'].sum():,.0f} kWh in total and saved {g['co2_g'].sum():,.0f} grams of CO2. "
             f"An average month at {site} is {g['kwh'].mean():,.0f} kWh. "
             f"{site}'s best month on average is {MONTHS[best - 1]} ({by_month.max():,.0f} kWh) "
             f"and its lowest is {MONTHS[worst - 1]} ({by_month.min():,.0f} kWh)."
@@ -85,6 +85,33 @@ def build_docs(df):
             f"So the model is {mc['better_pct']:.1f}% better than the simple estimate. "
             f"The goal was at least 10% better."
         )
+    # future: estimate for the next 12 months, so questions like "how much will we make next year" work
+    f = forecast(df, 12, raw)
+    if len(f) > 0:
+        start, end = f["date"].min(), f["date"].max()
+        how = " and ".join(sorted(f["source"].unique())).lower()
+        note = (f"This is an estimate (prediction), not a measured value, based on the {how}, "
+                f"assuming normal weather and no new sites.")
+        parts = [f"{r.site_name} {r.kwh:,.0f} kWh" for r in f.groupby("site_name", as_index=False)["kwh"].sum().itertuples()]
+        docs["future"] = (
+            f"Future prediction for the next 12 months, {start:%B %Y} to {end:%B %Y}: all sites together "
+            f"are expected to generate about {f['kwh'].sum():,.0f} kWh of energy and save about "
+            f"{f['co2_g'].sum():,.0f} grams of CO2 ({f['co2_g'].sum() / 1e6:,.1f} tonnes) compared with "
+            f"Alberta's grid. By site: " + "; ".join(parts) + ". " + note
+        )
+        for yr, g in f.groupby("year"):
+            months = "; ".join(f"{MONTHS[int(m) - 1]} {v:,.0f} kWh" for m, v in g.groupby("month")["kwh"].sum().items())
+            docs[f"future_{yr}"] = (
+                f"Predicted energy generation in {yr} (future estimate for the months of {yr} after the data ends): "
+                f"all sites are expected to make about {g['kwh'].sum():,.0f} kWh and save about "
+                f"{g['co2_g'].sum():,.0f} grams of CO2. Expected each month in {yr}: {months}. " + note
+            )
+        for site, g in f.groupby("site_name"):
+            months = "; ".join(f"{r.date:%B %Y} {r.kwh:,.0f} kWh" for r in g.itertuples())
+            docs[f"future_{site}"] = (
+                f"Predicted future generation at {site} for the next 12 months: about {g['kwh'].sum():,.0f} kWh "
+                f"in total. Expected each month at {site}: {months}. " + note
+            )
     return docs
 
 

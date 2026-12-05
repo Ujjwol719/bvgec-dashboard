@@ -127,6 +127,48 @@ def latest_full_year(df):
     return {"year": y, "kwh": d["kwh"].sum(), "co2_g": d["co2_g"].sum(), "co2_t": d["co2_kg"].sum() / 1000}
 
 
+def forecast(df, n=12, raw=None):
+    # future months after the last month in the file.
+    # if the uploaded csv has a forecast_kwh column (from our notebook model) we use that,
+    # otherwise the same-month average of earlier clean years (assumes normal weather)
+    last = df["date"].max()
+    future = [last + pd.DateOffset(months=i) for i in range(1, n + 1)]
+
+    # only sites still reporting in the last 3 months (I-Place stopped, so no forecast for it)
+    recent = df[df["date"] > last - pd.DateOffset(months=3)]
+    sites = sorted(recent["site_name"].unique())
+
+    # model forecasts from the csv, if any
+    model = {}
+    if raw is not None and "forecast_kwh" in raw.columns:
+        r = raw.copy()
+        r["site_name"] = r["site_name"].astype(str).str.strip()
+        r["year"] = pd.to_numeric(r["year"], errors="coerce")
+        r["month"] = pd.to_numeric(r["month"], errors="coerce")
+        r["forecast_kwh"] = pd.to_numeric(r["forecast_kwh"], errors="coerce")
+        r = r.dropna(subset=["year", "month", "forecast_kwh"])
+        for x in r.itertuples():
+            model[(x.site_name, int(x.year), int(x.month))] = x.forecast_kwh
+
+    clean = df[df["note"] == ""]
+    latest_grid = GRID[max(GRID)]
+    rows = []
+    for s in sites:
+        for d in future:
+            key = (s, d.year, d.month)
+            if key in model:
+                kwh, how = model[key], "Model (from your file)"
+            else:
+                past = clean[(clean["site_name"] == s) & (clean["month"] == d.month)]
+                if len(past) == 0:
+                    continue
+                kwh, how = past["kwh"].mean(), "Same-month average"
+            grid = GRID.get(d.year, latest_grid)
+            rows.append({"site_name": s, "date": d, "year": d.year, "month": d.month, "kwh": kwh,
+                         "grid": grid, "co2_g": kwh * (grid - SOLAR), "source": how})
+    return pd.DataFrame(rows)
+
+
 def model_check(df, col="predicted_kwh_with_weather"):
     # only if the file has model predictions: compare model and simple estimate on the same months
     if col not in df.columns:
