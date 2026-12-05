@@ -1,61 +1,57 @@
 import plotly.express as px
 import streamlit as st
-from style import page_header, card, cards, how_to_read, style_fig, add_totals, AMBER, GREEN, SKY, COLORS
+from style import page_header, card, cards, how_to_read, style_fig, add_totals, short, AMBER, GREEN, SKY, COLORS
 from utils import need_data
-from calc import estimate_error, error_by_site, model_check, forecast
+from calc import error_by_site, model_check, forecast
 
-page_header("Prediction", "How well can we estimate a month?",
-            "Our simple estimate for a month is the <b>average of the same month in that site's earlier "
-            "years</b>. Knowing what a site should make helps BVGEC spot problems, like snow or a broken "
-            "part, and fill gaps in the records.")
+page_header("Prediction", "How close are our predictions?",
+            "We predict how much electricity each site should make every month. Comparing that with what "
+            "really happened shows how far BVGEC can trust it, and helps spot problems like snow on the "
+            "panels or a broken part.")
 df = need_data()
 
-off, pct = estimate_error(df)
-if off is None:
-    st.info("Not enough history yet: each site needs at least two years of the same month.")
-    st.stop()
-
-cards([
-    card("Simple estimate is off by", f"{off:,.0f} kWh", "on average, per site per month", AMBER),
-    card("That's about", f"{pct:.0f}%", "of a typical month", SKY),
-])
-
-st.subheader("Actual vs simple estimate")
-e = df.dropna(subset=["est"])
-both = e.groupby("date", as_index=False)[["kwh", "est"]].sum()
-long = both.melt(id_vars="date", value_vars=["kwh", "est"], var_name="what", value_name="value")
-long["what"] = long["what"].map({"kwh": "Actual", "est": "Simple estimate"})
-fig = px.line(long, x="date", y="value", color="what", line_dash="what",
-              color_discrete_map={"Actual": GREEN, "Simple estimate": "#A9B8AE"},
-              labels={"date": "", "value": "kWh", "what": ""})
-st.plotly_chart(style_fig(fig))
-how_to_read("the green line is what the sites really made, all selected sites added up. The grey dashed "
-            "line is the simple estimate. A site's first year has no estimate, because there are no "
-            "earlier years to average.")
-
-# only shows when the file has our model's predictions
+# use our model's predictions if the file has them, otherwise the simple same-month estimate
 m = model_check(df)
 if m:
-    st.subheader("Our model with weather vs the simple estimate")
-    cards([
-        card("Model is off by", f"{m['model_off']:,.0f} kWh", f"on the same {m['months']} months", GREEN),
-        card("Simple estimate is off by", f"{m['est_off']:,.0f} kWh", f"same {m['months']} months, odd months left out", "#A9B8AE"),
-        card("Model is better by", f"{m['better_pct']:.1f}%", "lower error is better", AMBER),
-    ])
-    r = m["rows"].groupby("date", as_index=False)[["kwh", "pred", "est"]].sum()
-    lr = r.melt(id_vars="date", value_vars=["kwh", "pred", "est"], var_name="what", value_name="value")
-    lr["what"] = lr["what"].map({"kwh": "Actual", "pred": "Model (with weather)", "est": "Simple estimate"})
-    fig3 = px.line(lr, x="date", y="value", color="what", markers=True,
-                   color_discrete_map={"Actual": GREEN, "Model (with weather)": AMBER, "Simple estimate": "#A9B8AE"},
-                   labels={"date": "", "value": "kWh", "what": ""})
-    st.plotly_chart(style_fig(fig3))
-    how_to_read("the closer the orange line is to the green line, the better the model. Errors are "
-                "worked out site by site, then averaged.")
+    rows, label = m["rows"], "Our prediction"
+    off, better = m["model_off"], m["better_pct"]
+else:
+    rows = df.dropna(subset=["est"]).assign(pred=lambda d: d["est"])
+    label, better = "Simple estimate", None
+    off = (rows["kwh"] - rows["pred"]).abs().mean() if len(rows) > 0 else None
 
-st.subheader("By site")
-st.dataframe(error_by_site(e), hide_index=True)
-how_to_read("big misses are mostly winter months, likely snow, which a simple average can't see coming. "
-            "That's why our model adds weather.")
+if off is None:
+    st.info("Not enough history yet: each site needs at least two years of the same month.")
+else:
+    pct = off / rows["kwh"].mean() * 100
+    items = [
+        card("Off by", f"{off:,.0f} kWh", "per site per month, on average", AMBER),
+        card("That's about", f"{pct:.0f}%", "of a typical month", SKY),
+    ]
+    if better is not None:
+        items.append(card("Better than a simple guess by", f"{better:.0f}%", "our goal was 10%", GREEN))
+    cards(items)
+
+    st.subheader("Real vs predicted, each month")
+    r = rows.groupby("date", as_index=False)[["kwh", "pred"]].sum()
+    lr = r.melt(id_vars="date", value_vars=["kwh", "pred"], var_name="what", value_name="value")
+    lr["what"] = lr["what"].map({"kwh": "Real", "pred": label})
+    show_text = len(r) <= 12   # labels only fit when there aren't too many months
+    fig = px.bar(lr, x="date", y="value", color="what", barmode="group",
+                 text=[short(v) for v in lr["value"]] if show_text else None,
+                 color_discrete_map={"Real": GREEN, label: AMBER},
+                 labels={"date": "", "value": "kWh (all selected sites)", "what": ""},
+                 hover_data={"value": ":,.0f"})
+    if show_text:
+        fig.update_traces(textposition="outside")
+    st.plotly_chart(style_fig(fig))
+    how_to_read(f"for each month, the green bar is what the roofs really made and the orange bar is "
+                f"{label.lower()}. The closer the two bars, the better. Big gaps are mostly winter months, "
+                f"when snow can cover the panels.")
+
+    with st.expander("More detail: how close it is at each site"):
+        st.dataframe(error_by_site(df.dropna(subset=["est"])), hide_index=True)
+        st.caption("This table uses the simple estimate (average of the same month in earlier years).")
 
 # ---------- the future: next 3, 6 or 12 months ----------
 st.subheader("What's coming: the next few months")
