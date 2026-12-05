@@ -5,12 +5,23 @@ from utils import TEMPLATE
 from calc import headline, yearly, latest_full_year
 
 page_header(
-    "Solar generation & CO₂ savings",
-    "Clean energy from community roofs",
-    "Bow Valley Green Energy Cooperative is a volunteer-run solar co-op in Alberta. It puts solar panels "
-    "on community buildings in Canmore, Exshaw and Calgary, and each building pays a fixed price for the "
-    "power. This dashboard shows how much clean energy those roofs make, what it costs, and how much "
-    "CO₂ it keeps out of the air.")
+    "Bow Valley Green Energy Cooperative",
+    "Predicting Monthly Solar Generation and CO₂ Savings",
+    "BVGEC is a volunteer-run solar co-op with panels on 4 community roofs in Canmore, Exshaw and Calgary.")
+
+# the problem in 3 boxes, shown even before a file is uploaded
+p1, p2, p3 = st.columns(3)
+p1.markdown("<div class='step'><div class='num'>The problem</div><div class='txt'>BVGEC can't tell ahead of "
+            "time how much electricity its roofs will make, or how much CO₂ that saves. So it's hard to "
+            "spot a site making less than it should, or to show members and funders the impact.</div></div>",
+            unsafe_allow_html=True)
+p2.markdown("<div class='step'><div class='num'>What we do</div><div class='txt'>We predict each site's "
+            "electricity for every month (kWh), then turn it into CO₂ saved compared with Alberta's power "
+            "grid.</div></div>", unsafe_allow_html=True)
+p3.markdown("<div class='step'><div class='num'>Why it matters</div><div class='txt'>BVGEC can catch problems "
+            "early, plan ahead, and show real numbers on clean energy and CO₂ in its reports to members and "
+            "funders.</div></div>", unsafe_allow_html=True)
+st.write("")
 
 df = st.session_state.get("df")
 
