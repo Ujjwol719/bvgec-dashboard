@@ -30,6 +30,7 @@ fixed price for the power. This project answers three questions:
 | 🌍 **CO₂ Saved** | Grams of CO₂ saved per year next to kWh, and how Alberta's grid is getting cleaner |
 | 🔮 **Prediction** | How close a simple estimate gets, our model vs the simple estimate (if the file has predictions), and **expected kWh and CO₂ saved for the next 3, 6 or 12 months** |
 | 💬 **Ask the Data** | A RAG chatbot: ask questions in plain words and get answers built from your uploaded file |
+| 🧠 **XAI: What drives it** | Which factors drive the predictions (sunlight ≈ 100% when weather is known; time of year 95% for forecasts), in plain words |
 
 Every chart has a short **"How to read this"** note, and each site keeps the same colour on every chart.
 
@@ -137,7 +138,8 @@ bvgec_dashboard/
 │   ├── 2_Affordability.py
 │   ├── 3_CO2_Avoided.py
 │   ├── 4_Prediction.py
-│   └── 5_Ask_the_Data.py   # RAG chatbot
+│   ├── 5_Ask_the_Data.py   # RAG chatbot
+│   └── 6_XAI.py            # what drives the predictions
 ├── .streamlit/config.toml  # dark "alpine sunrise" theme
 ├── requirements.txt
 └── .gitignore              # blocks all data files
