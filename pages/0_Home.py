@@ -2,7 +2,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 from style import page_header, card, cards, how_to_read, style_fig, add_totals, COLORS, AMBER, GREEN, SKY
-from utils import TEMPLATE
+from utils import TEMPLATE, pdf_button
 from calc import headline, yearly, latest_full_year, forecast
 
 page_header(
@@ -52,6 +52,7 @@ last = df["date"].max()
 past = df[df["date"] > last - pd.DateOffset(months=12)]
 f = forecast(df, 12, st.session_state.get("data"))
 
+pdf_button(df, key="pdf_home")
 st.subheader("How much energy BVGEC makes: now and next 12 months")
 items = [card("Last 12 months (real)", f"{past['kwh'].sum():,.0f} kWh",
               f"{past['date'].min():%b %Y} to {last:%b %Y}", GREEN)]

@@ -1,6 +1,7 @@
 import streamlit as st
 from style import page_header, how_to_read, card, cards, AMBER, GREEN, SKY
-from utils import need_data
+from utils import need_data, pdf_button
+from charts import chart_for
 from rag import build_docs, make_prompt, EMBED_MODEL, LLM_MODEL
 
 page_header("Ask the data", "Chat with your solar data",
@@ -66,10 +67,12 @@ if "chat" not in st.session_state:
     st.session_state.chat = []
 
 st.caption(f"Searching {len(docs)} facts built from your file · models: {EMBED_MODEL} + {LLM_MODEL}")
+pdf_button(df, key="pdf_chat")
 
 examples = ["How much clean energy did all sites make in total?",
             "How much CO2 was saved in 2024?",
             "How much energy will be generated in the next 12 months?",
+            "Show me BVGEC's price vs the market",
             "How much did RCMUC make in July 2024?"]
 cols = st.columns(len(examples))
 clicked = None
@@ -77,9 +80,12 @@ for c, ex in zip(cols, examples):
     if c.button(ex):
         clicked = ex
 
-for m in st.session_state.chat:
+for i, m in enumerate(st.session_state.chat):
     with st.chat_message(m["role"]):
         st.write(m["text"])
+        if m.get("fig") is not None:
+            st.plotly_chart(m["fig"], key=f"chat_fig_{i}")
+            st.caption(m.get("note", ""))
         if m.get("context"):
             with st.expander("What the bot read"):
                 st.text(m["context"])
@@ -93,14 +99,21 @@ if question:
         with st.spinner("Finding facts and writing an answer..."):
             answer, ids, context = rag_chatbot(question)
         st.write(answer)
+        # matching chart drawn by code (not the AI), so the numbers are always right
+        found = chart_for(question, df, st.session_state.get("data"))
+        fig, note = found if found else (None, "")
+        if fig is not None:
+            st.plotly_chart(fig, key=f"chat_fig_{len(st.session_state.chat)}")
+            st.caption(note)
         with st.expander("What the bot read"):
             st.text(context)
-    st.session_state.chat.append({"role": "assistant", "text": answer, "context": context})
+    st.session_state.chat.append({"role": "assistant", "text": answer, "context": context, "fig": fig, "note": note})
 
 if st.session_state.chat and st.button("Clear chat"):
     st.session_state.chat = []
     st.rerun()
 
-how_to_read("answers come only from your uploaded file. Open <b>What the bot read</b> to check the facts "
+how_to_read("answers come only from your uploaded file, and a matching chart shows under the answer. Open "
+            "<b>What the bot read</b> to check the facts "
             "behind each answer. Small models can still make mistakes, so check important numbers on the "
             "other pages.")
