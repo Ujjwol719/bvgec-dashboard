@@ -70,7 +70,12 @@ if len(row) > 0:
             verdict, vcolor = "A bit low", AMBER
         else:
             verdict, vcolor = "Much lower ⚠️", CORAL
-        vsub = f"{diff:+.0f}% vs predicted" + (" · check for snow, shade or a fault" if diff < -25 else "")
+        # plain words: "8% less than predicted" instead of "-8% vs predicted"
+        vsub = f"{abs(diff):.0f}% {'more' if diff >= 0 else 'less'} than predicted"
+        if -10 <= diff < 10:
+            vsub += " · within the normal range (±10%)"
+        elif diff < -25:
+            vsub += " · check for snow, shade or a fault"
     facts = [("Predicted", f"{pred:,.0f} kWh" if pred is not None else "—", f"by {plabel}" if plabel else "", AMBER),
              ("Real", f"{real:,.0f} kWh", f"{site}, {pick:%B %Y}", GREEN),
              ("Verdict", verdict, vsub, vcolor),
