@@ -42,7 +42,7 @@ roofs = df["site_name"].nunique()                      # all sites picked in the
 tonnes = yr["co2_kg"].sum() / 1000
 nxt = forecast(df, 12, st.session_state.get("data"))
 
-st.markdown(f"<div class='hero'><div class='big'>Your {roofs} roof{'s' if roofs != 1 else ''} made "
+st.markdown(f"<div class='hero'><div class='big'>BVGEC's {roofs} roof{'s' if roofs != 1 else ''} made "
             f"{yr['kwh'].sum():,.0f} kWh of clean electricity in the last 12 months and saved about "
             f"{tonnes:,.0f} tonnes of CO₂.</div><div class='small'>{yr['date'].min():%B %Y} to {end:%B %Y}"
             f" · compared with Alberta's power grid</div></div>", unsafe_allow_html=True)
@@ -67,7 +67,7 @@ fig = px.bar(both, x="date", y="kwh", color="what", color_discrete_map={"Real": 
              labels={"date": "", "kwh": "kWh (all selected sites)", "what": ""}, hover_data={"kwh": ":,.0f"})
 add_totals(fig, both, "date", "kwh")
 st.plotly_chart(style_fig(fig, 380))
-how_to_read("green = what your roofs really made. Blue = our estimate for the next 12 months, "
+how_to_read("green = what BVGEC's roofs really made. Blue = our estimate for the next 12 months, "
             "if the weather is normal.")
 
 # ---------- where to go next ----------
