@@ -13,7 +13,7 @@ pages = [
     st.Page("pages/1_Production.py", title="Production", icon=":material/solar_power:"),
     st.Page("pages/2_Affordability.py", title="Affordability", icon=":material/payments:"),
     st.Page("pages/3_CO2_Avoided.py", title="CO₂ Saved", icon=":material/eco:"),
-    st.Page("pages/4_Prediction.py", title="Prediction", icon=":material/insights:"),
+    st.Page("pages/4_Prediction.py", title="Check & Forecast", icon=":material/insights:"),
     st.Page("pages/5_Ask_the_Data.py", title="Ask the Data", icon=":material/forum:"),
     st.Page("pages/6_XAI.py", title="XAI: What drives it", icon=":material/psychology:"),
 ]
