@@ -84,6 +84,7 @@ for i, m in enumerate(st.session_state.chat):
     with st.chat_message(m["role"]):
         st.write(m["text"])
         if m.get("fig") is not None:
+            st.markdown(f"**{m.get('title', '')}**")
             st.plotly_chart(m["fig"], key=f"chat_fig_{i}")
             st.caption(m.get("note", ""))
         if m.get("context"):
@@ -101,13 +102,14 @@ if question:
         st.write(answer)
         # matching chart drawn by code (not the AI), so the numbers are always right
         found = chart_for(question, df, st.session_state.get("data"))
-        fig, note = found if found else (None, "")
+        fig, note, title = found if found else (None, "", "")
         if fig is not None:
+            st.markdown(f"**{title}**")
             st.plotly_chart(fig, key=f"chat_fig_{len(st.session_state.chat)}")
             st.caption(note)
         with st.expander("What the bot read"):
             st.text(context)
-    st.session_state.chat.append({"role": "assistant", "text": answer, "context": context, "fig": fig, "note": note})
+    st.session_state.chat.append({"role": "assistant", "text": answer, "context": context, "fig": fig, "note": note, "title": title})
 
 if st.session_state.chat and st.button("Clear chat"):
     st.session_state.chat = []
