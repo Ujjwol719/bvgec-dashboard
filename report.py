@@ -381,3 +381,55 @@ def chat_pdf(chat, df):
     SimpleDocTemplate(buf, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.7 * inch,
                       bottomMargin=0.7 * inch, title="BVGEC chat report").build(story)
     return buf.getvalue()
+
+
+def explain_pdf(site, when, steps, sentence):
+    # one-page pdf of the XAI month explanation (step chart + plain sentence)
+    styles = getSampleStyleSheet()
+    h1 = ParagraphStyle("h1", parent=styles["Title"], fontSize=18, leading=22, alignment=0, spaceAfter=4)
+    body = ParagraphStyle("body", parent=styles["BodyText"], fontSize=10.5, leading=15)
+    small = ParagraphStyle("small", parent=body, fontSize=8.5, leading=11, textColor=colors.HexColor("#555555"))
+    h2 = ParagraphStyle("h2", parent=styles["Heading2"], fontSize=13, spaceBefore=10, spaceAfter=4)
+
+    # step (waterfall) chart: totals start at 0, steps float from the running total
+    fig, ax = plt.subplots(figsize=(8, 3.6))
+    run = 0
+    for i, (label, v, kind) in enumerate(steps):
+        if kind in ("absolute", "total"):
+            bottom, height, col = 0, v, "#F4B23E" if kind == "total" else "#9AA59F"
+            if label == "Real":
+                col = "#5FC9A8"
+            run = v
+        else:
+            bottom, height = (run, v) if v >= 0 else (run + v, -v)
+            col = "#7AA7F0" if v >= 0 else "#E87A6A"
+            run += v
+        ax.bar(i, height, bottom=bottom, color=col, width=0.6)
+        txt = short(v) if kind != "relative" else ("+" if v >= 0 else "−") + short(abs(v))
+        ax.text(i, bottom + height, txt, ha="center", va="bottom", fontsize=8)
+    ax.set_xticks(range(len(steps)), [s[0] for s in steps], fontsize=7.5, rotation=20, ha="right")
+    ax.set_ylabel("kWh")
+    ax.set_title(f"Why {site}, {when:%B %Y} came out this way", fontsize=11, loc="left")
+    clean_axes(ax)
+
+    story = [Paragraph(f"Why this month? {site}, {when:%B %Y}", h1),
+             Paragraph(f"Bow Valley Green Energy Cooperative · made {date.today():%B %d, %Y}", small),
+             Spacer(1, 8),
+             Paragraph(re.sub(r"[^\x00-ɏ]", "", sentence), body),
+             Spacer(1, 6),
+             fig_to_image(fig),
+             Paragraph("How to read this", h2)]
+    for line in [
+        "Grey = a normal month at this site. Blue steps push the number up, red steps pull it down.",
+        "Orange = the prediction (or the estimate for a future month). Green = what the roof really made.",
+        "Sunshine & weather only shows when the file has our model's predictions. Everything left over "
+        "(snow, shade, faults) is the gap between the prediction and the real number.",
+    ]:
+        story.append(Paragraph("• " + line, body))
+    story.append(Spacer(1, 10))
+    story.append(Paragraph("Made with the BVGEC Clean Energy Dashboard. Contains BVGEC data; share only as BVGEC allows.",
+                           small))
+    buf = io.BytesIO()
+    SimpleDocTemplate(buf, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.7 * inch,
+                      bottomMargin=0.7 * inch, title=f"BVGEC why this month {site} {when:%B %Y}").build(story)
+    return buf.getvalue()
