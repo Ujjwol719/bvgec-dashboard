@@ -190,3 +190,78 @@ def model_check(df, col="predicted_kwh_with_weather"):
     est_off = (d["kwh"] - d["est"]).abs().mean()
     return {"months": len(d), "model_off": model_off, "est_off": est_off,
             "better_pct": (est_off - model_off) / est_off * 100, "rows": d}
+
+
+def explain_month(df, site, when, raw=None):
+    # break one month's prediction into simple steps (for the XAI page):
+    # normal month at the site -> + time of year -> + sunshine (if our model's prediction is in the file)
+    # -> prediction -> + everything else -> real. gives back (steps, info); steps = (label, kwh, kind)
+    g = df[(df["site_name"] == site) & (df["note"] == "")]
+    if len(g) == 0:
+        return [], {}
+    normal = g["kwh"].mean()
+    same = g[(g["month"] == when.month) & (g["date"] < when)]
+    seasonal = same["kwh"].mean() if len(same) > 0 else None
+
+    steps = [(f"Normal month at {site}", normal, "absolute")]
+    info = {"normal": normal, "seasonal": seasonal, "pred": None, "real": None, "future": False, "model": False}
+    if seasonal is None:
+        return steps, info
+    steps.append((f"Time of year ({when:%B})", seasonal - normal, "relative"))
+
+    row = df[(df["site_name"] == site) & (df["date"] == when)]
+    if len(row) > 0:
+        r = row.iloc[0]
+        pred = seasonal
+        if "predicted_kwh_with_weather" in df.columns and pd.notna(r.get("predicted_kwh_with_weather")):
+            pred = r["predicted_kwh_with_weather"]
+            steps.append(("Sunshine & weather that month", pred - seasonal, "relative"))
+            steps.append(("Our prediction", pred, "total"))
+            steps.append(("Snow, shade, faults & other", r["kwh"] - pred, "relative"))
+            info["model"] = True
+        else:
+            steps.append(("Simple prediction", pred, "total"))
+            steps.append(("Weather, snow & other", r["kwh"] - pred, "relative"))
+        steps.append(("Real", r["kwh"], "total"))
+        info.update(pred=pred, real=r["kwh"])
+    else:
+        f = forecast(df, 12, raw)
+        f = f[(f["site_name"] == site) & (f["date"] == when)] if len(f) > 0 else f
+        if len(f) == 0:
+            return steps, info
+        est = f["kwh"].iloc[0]
+        if abs(est - seasonal) > 0.5:
+            steps.append(("Our model's adjustment", est - seasonal, "relative"))
+        steps.append(("Estimate", est, "total"))
+        info.update(pred=est, future=True)
+    return steps, info
+
+
+def explain_sentence(site, when, info):
+    # the same story in one plain paragraph
+    if info.get("seasonal") is None:
+        return (f"{site} needs at least one earlier {when:%B} in the file before we can explain this month. "
+                f"A normal month there makes about {info['normal']:,.0f} kWh.")
+    tilt = info["seasonal"] - info["normal"]
+    word = "sunny, long-day" if tilt >= 0 else "dark, short-day"
+    s = (f"A normal month at {site} makes about {info['normal']:,.0f} kWh. {when:%B} is a {word} time of year, "
+         f"which {'adds' if tilt >= 0 else 'takes away'} about {abs(tilt):,.0f} kWh. ")
+    if info["future"]:
+        return s + f"So we estimate about {info['pred']:,.0f} kWh for {when:%B %Y}, if the weather is normal."
+    if info["model"]:
+        w = info["pred"] - info["seasonal"]
+        s += (f"That month's sunshine {'added' if w >= 0 else 'took away'} another {abs(w):,.0f} kWh, "
+              f"so we predicted {info['pred']:,.0f} kWh. ")
+    else:
+        s += f"So we predicted about {info['pred']:,.0f} kWh. "
+    diff = (info["real"] - info["pred"]) / info["pred"] * 100
+    s += f"It really made {info['real']:,.0f} kWh ({abs(diff):.0f}% {'more' if diff >= 0 else 'less'}). "
+    if diff < -25:
+        s += "That's much lower than expected, worth checking for snow, shade or a fault."
+    elif diff < -10:
+        s += "That's a bit low."
+    elif diff >= 10:
+        s += "Better than expected."
+    else:
+        s += "That's within the normal range."
+    return s
