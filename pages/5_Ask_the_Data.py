@@ -1,6 +1,6 @@
 import streamlit as st
 from style import page_header, how_to_read, card, cards, AMBER, GREEN, SKY
-from utils import need_data, pdf_button
+from utils import need_data, chat_pdf_button
 from charts import chart_for
 from rag import build_docs, make_prompt, EMBED_MODEL, LLM_MODEL
 
@@ -67,7 +67,6 @@ if "chat" not in st.session_state:
     st.session_state.chat = []
 
 st.caption(f"Searching {len(docs)} facts built from your file · models: {EMBED_MODEL} + {LLM_MODEL}")
-pdf_button(df, key="pdf_chat")
 
 examples = ["How much clean energy did all sites make in total?",
             "How much CO2 was saved in 2024?",
@@ -102,15 +101,18 @@ if question:
         st.write(answer)
         # matching chart drawn by code (not the AI), so the numbers are always right
         found = chart_for(question, df, st.session_state.get("data"))
-        fig, note, title = found if found else (None, "", "")
+        fig, note, title, spec = found if found else (None, "", "", None)
         if fig is not None:
             st.markdown(f"**{title}**")
             st.plotly_chart(fig, key=f"chat_fig_{len(st.session_state.chat)}")
             st.caption(note)
         with st.expander("What the bot read"):
             st.text(context)
-    st.session_state.chat.append({"role": "assistant", "text": answer, "context": context, "fig": fig, "note": note, "title": title})
+    st.session_state.chat.append({"role": "assistant", "text": answer, "context": context, "fig": fig, "note": note, "title": title,
+                                  "spec": spec})
+    st.rerun()   # so the sidebar chat PDF includes this answer too
 
+chat_pdf_button(df, key="chat_pdf_bottom")
 if st.session_state.chat and st.button("Clear chat"):
     st.session_state.chat = []
     st.rerun()
