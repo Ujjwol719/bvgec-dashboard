@@ -6,7 +6,7 @@ from utils import need_data
 from calc import error_by_site, model_check, forecast
 from report import month_pdf
 
-page_header("Prediction", "How close are our predictions?",
+page_header("Check & Forecast", "Check any month, and see what's coming",
             "We predict how much electricity each site should make every month. Comparing that with what "
             "really happened shows how far BVGEC can trust it, and helps spot problems like snow on the "
             "panels or a broken part.")
