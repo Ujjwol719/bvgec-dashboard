@@ -2,13 +2,34 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 from style import page_header, card, cards, how_to_read, style_fig, add_totals, COLORS, AMBER, GREEN, SKY
-from utils import TEMPLATE, pdf_button
+from utils import TEMPLATE
 from calc import headline, yearly, latest_full_year, forecast
 
 page_header(
     "Bow Valley Green Energy Cooperative",
     "Predicting Monthly Solar Generation and CO₂ Savings",
     "BVGEC is a volunteer-run solar co-op with panels on 4 community roofs in Canmore, Exshaw and Calgary.")
+
+# ---------- at a glance: the answer first, for volunteers and the board ----------
+data = st.session_state.get("df")
+if data is not None and len(data) > 0:
+    end = data["date"].max()
+    yr = data[data["date"] > end - pd.DateOffset(months=12)]   # last 12 months
+    roofs = yr["site_name"].nunique()
+    tonnes = yr["co2_kg"].sum() / 1000
+    nxt = forecast(data, 12, st.session_state.get("data"))
+    st.markdown(f"<div class='hero'><div class='big'>Your {roofs} roof{'s' if roofs != 1 else ''} made "
+                f"{yr['kwh'].sum():,.0f} kWh of clean electricity in the last 12 months and saved about "
+                f"{tonnes:,.0f} tonnes of CO₂.</div><div class='small'>{yr['date'].min():%B %Y} to {end:%B %Y}"
+                f" · compared with Alberta's power grid</div></div>", unsafe_allow_html=True)
+    glance = [card("Energy, last 12 months", f"{yr['kwh'].sum():,.0f} kWh", f"{yr['date'].min():%b %Y} – {end:%b %Y}",
+                   GREEN),
+              card("CO₂ saved, last 12 months", f"{tonnes:,.1f} tonnes", "compared with Alberta's grid", AMBER,
+                   tip=f"{yr['co2_g'].sum():,.0f} grams")]
+    if len(nxt) > 0:
+        glance.append(card("Next 12 months (estimate)", f"{nxt['kwh'].sum():,.0f} kWh", "if the weather is normal", SKY))
+    cards(glance)
+    st.write("")
 
 # the problem in 3 boxes, shown even before a file is uploaded
 p1, p2, p3 = st.columns(3)
@@ -52,7 +73,6 @@ last = df["date"].max()
 past = df[df["date"] > last - pd.DateOffset(months=12)]
 f = forecast(df, 12, st.session_state.get("data"))
 
-pdf_button(df, key="pdf_home")
 st.subheader("How much energy BVGEC makes: now and next 12 months")
 items = [card("Last 12 months (real)", f"{past['kwh'].sum():,.0f} kWh",
               f"{past['date'].min():%b %Y} to {last:%b %Y}", GREEN)]
