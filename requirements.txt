@@ -5,3 +5,5 @@ plotly
 torch
 transformers
 sentence-transformers
+matplotlib
+reportlab

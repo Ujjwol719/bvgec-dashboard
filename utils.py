@@ -75,3 +75,21 @@ def need_data():
         st.warning("Pick at least one site in the sidebar.")
         st.stop()
     return df
+
+
+@st.cache_data(show_spinner="Making your PDF report...")
+def make_pdf(df, raw):
+    from report import build_pdf
+    return build_pdf(df, raw)
+
+
+def pdf_button(df, key="pdf"):
+    # one-click summary report for members and funders
+    try:
+        pdf = make_pdf(df, st.session_state.get("data"))
+    except Exception as e:
+        st.warning("Couldn't make the PDF report: " + str(e))
+        return
+    name = f"BVGEC_report_{df['date'].max():%Y_%m}.pdf"
+    st.download_button("📄 Download PDF report", pdf, name, "application/pdf", key=key,
+                       help="Key numbers and charts: energy, next 12 months, CO₂ saved, price, prediction accuracy")
