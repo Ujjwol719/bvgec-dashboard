@@ -5,6 +5,7 @@ import pandas as pd
 import matplotlib
 matplotlib.use("Agg")   # no screen on the server
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -39,6 +40,7 @@ def short(v):
 def clean_axes(ax):
     for side in ["top", "right"]:
         ax.spines[side].set_visible(False)
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: short(v) if abs(v) >= 1000 else f"{v:g}"))   # 30k, 2.5M instead of 1e7
     ax.grid(axis="y", alpha=0.3)
     ax.set_axisbelow(True)
 
@@ -53,9 +55,11 @@ def stacked_bars(table, ylabel, title, label_totals=True):
     if label_totals:
         for x, v in zip(table.index.astype(str), table.sum(axis=1)):
             ax.text(x, v, short(v), ha="center", va="bottom", fontsize=8)
+    if len(table) > 8:
+        ax.tick_params(axis="x", labelrotation=45, labelsize=7.5)   # 12 month labels don't fit flat
     ax.set_title(title, fontsize=11, loc="left")
     ax.set_ylabel(ylabel)
-    ax.legend(frameon=False, fontsize=8, ncol=4, loc="upper left", bbox_to_anchor=(0, -0.12))
+    ax.legend(frameon=False, fontsize=8, ncol=4, loc="upper left", bbox_to_anchor=(0, -0.2 if len(table) > 8 else -0.12))
     clean_axes(ax)
     return fig
 
@@ -272,4 +276,108 @@ def month_pdf(site, when, facts, same, note=""):
     buf = io.BytesIO()
     SimpleDocTemplate(buf, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.7 * inch,
                       bottomMargin=0.7 * inch, title=f"BVGEC month check {site} {when:%B %Y}").build(story)
+    return buf.getvalue()
+
+
+def draw_spec(spec, title):
+    # redraw a chat chart with matplotlib from its plain data (spec comes from charts.py)
+    kind = spec["kind"]
+    if kind == "hbar":
+        fig, ax = plt.subplots(figsize=(8, 2.6))
+        names, vals = spec["names"][::-1], spec["values"][::-1]
+        ax.barh(names, vals, color=spec["colors"][::-1])
+        for i, v in enumerate(vals):
+            ax.text(v + max(vals) * 0.01, i, spec["fmt"].format(v), va="center", fontsize=9)
+        ax.set_xlim(0, max(vals) * 1.15)
+        ax.set_xlabel(spec["ylabel"])
+        for side in ["top", "right"]:
+            ax.spines[side].set_visible(False)
+        ax.set_title(title, fontsize=11, loc="left")
+        return fig
+
+    t = spec["data"].pivot_table(index=spec["x"], columns=spec["color"], values=spec["y"], aggfunc="sum").fillna(0)
+    t = t.reindex([o for o in spec["order"] if o in t.index])
+    if kind == "stacked":
+        return stacked_bars(t, spec["ylabel"], title, label_totals=len(t) <= 24)
+
+    # grouped bars, side by side
+    fmt = spec.get("fmt")
+    fig, ax = plt.subplots(figsize=(8, 3.4))
+    n = len(t.columns)
+    w = 0.8 / n
+    xs = range(len(t))
+    for i, col in enumerate(t.columns):
+        pos = [x - 0.4 + w / 2 + i * w for x in xs]
+        ax.bar(pos, t[col], width=w, label=col, color=spec.get("colors", {}).get(col, "#999999"))
+        if len(t) <= 12:
+            for x, v in zip(pos, t[col]):
+                ax.text(x, v, fmt.format(v) if fmt else short(v), ha="center", va="bottom", fontsize=7)
+    ax.set_xticks(list(xs), [str(v) for v in t.index], fontsize=8, rotation=45 if len(t) > 8 else 0)
+    ax.set_ylabel(spec["ylabel"])
+    ax.set_title(title, fontsize=11, loc="left")
+    ax.legend(frameon=False, fontsize=8, ncol=n, loc="upper left", bbox_to_anchor=(0, -0.2 if len(t) > 8 else -0.08))
+    clean_axes(ax)
+    return fig
+
+
+def chat_pdf(chat, df):
+    # pdf built from the chat: each question, the answer, its chart and the facts the bot read
+    styles = getSampleStyleSheet()
+    h1 = ParagraphStyle("h1", parent=styles["Title"], fontSize=18, leading=22, alignment=0, spaceAfter=4)
+    q_style = ParagraphStyle("q", parent=styles["Heading3"], fontSize=12, spaceBefore=12, spaceAfter=3,
+                             textColor=colors.HexColor("#1E3A2B"))
+    body = ParagraphStyle("body", parent=styles["BodyText"], fontSize=10.5, leading=14)
+    small = ParagraphStyle("small", parent=body, fontSize=8, leading=10.5, textColor=colors.HexColor("#666666"))
+    h2 = ParagraphStyle("h2", parent=styles["Heading2"], fontSize=13, spaceBefore=12, spaceAfter=4)
+
+    def safe(text):
+        # escape for reportlab, drop emoji, and show CO2 nicely
+        text = str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        text = re.sub(r"[^\x00-ɏ]", "", text.replace("CO₂", "CO2"))
+        return text.replace("CO2", CO2).replace("\n", "<br/>")
+
+    # pair each question with the answer after it
+    pairs = []
+    for i, m in enumerate(chat):
+        if m["role"] == "user":
+            a = chat[i + 1] if i + 1 < len(chat) and chat[i + 1]["role"] == "assistant" else {}
+            pairs.append((m["text"], a))
+
+    story = [Paragraph("BVGEC Chat Report", h1),
+             Paragraph(f"Bow Valley Green Energy Cooperative · {len(pairs)} question{'s' if len(pairs) != 1 else ''} · "
+                       f"data from {df['date'].min():%B %Y} to {df['date'].max():%B %Y} · made {date.today():%B %d, %Y}",
+                       small),
+             Spacer(1, 6)]
+
+    for n, (q, a) in enumerate(pairs, 1):
+        block = [Paragraph(f"Q{n}. {safe(q)}", q_style), Paragraph(safe(a.get("text", "(no answer)")), body)]
+        if a.get("spec") is not None:
+            try:
+                block.append(Spacer(1, 4))
+                block.append(fig_to_image(draw_spec(a["spec"], a.get("title", "")), width=6.2))
+            except Exception:
+                pass   # a chart that can't be redrawn shouldn't stop the whole report
+            if a.get("note"):
+                block.append(Paragraph(safe(a["note"]), small))
+        story.append(KeepTogether(block))
+        if a.get("context"):
+            story.append(Spacer(1, 3))
+            story.append(Paragraph("<b>What the bot read:</b> " + safe(a["context"]), small))
+
+    story.append(Paragraph("Sources and method", h2))
+    for line in [
+        "Answers come only from the uploaded BVGEC file. The numbers and charts are worked out by code; the AI "
+        "(a small free model running inside the app) only puts them into words, so check important numbers.",
+        f"{CO2} saved = kWh × (Alberta grid g/kWh − {SOLAR} g/kWh for solar). Grid: Government of Alberta "
+        "(National Inventory Report). Solar, gas and coal: IPCC (2014), life-cycle values.",
+        "Future months are estimates, not measured values, and assume normal weather.",
+    ]:
+        story.append(Paragraph("• " + line, body))
+    story.append(Spacer(1, 8))
+    story.append(Paragraph("Made with the BVGEC Clean Energy Dashboard. Contains BVGEC data; share only as BVGEC allows.",
+                           small))
+
+    buf = io.BytesIO()
+    SimpleDocTemplate(buf, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.7 * inch,
+                      bottomMargin=0.7 * inch, title="BVGEC chat report").build(story)
     return buf.getvalue()
