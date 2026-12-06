@@ -1,6 +1,6 @@
 import streamlit as st
 from style import inject, brand
-from utils import upload_box, site_filter
+from utils import upload_box, site_filter, report_buttons
 
 # app.py is the "router": theme, sidebar and upload run here once,
 # then st.navigation shows the page you picked
@@ -24,6 +24,8 @@ df = upload_box()
 if df is not None:
     df = site_filter(df)
 st.session_state.df = df
+if df is not None and len(df) > 0:
+    report_buttons(df)
 
 st.sidebar.caption("Nothing is saved. Your file is only used while this tab is open.")
 nav.run()
