@@ -44,11 +44,14 @@ def stacked(d, x, y, ylabel):
     add_totals(fig, d, x, y)
     if "date" not in d.columns:
         fig.update_xaxes(type="category")
-    return tidy(fig)
+    # spec = the plain data behind the chart, so the PDF can redraw it with matplotlib
+    spec = {"kind": "stacked", "data": d[[x, "site_name", y]].copy(), "x": x, "y": y, "color": "site_name",
+            "order": order, "ylabel": ylabel}
+    return tidy(fig), spec
 
 
 def chart_for(question, df, raw=None):
-    # gives back (figure, caption, title) or None if no chart fits
+    # gives back (figure, caption, title, spec) or None if no chart fits
     q = question.lower()
     sites = find_sites(q, df)
     years = [int(y) for y in re.findall(r"20\d\d", q)]
@@ -60,9 +63,9 @@ def chart_for(question, df, raw=None):
         if len(f) == 0:
             return None
         f = f.assign(month=f["date"].dt.strftime("%b %y"))
-        fig = stacked(f, "month", "kwh", "Expected kWh")
+        fig, spec = stacked(f, "month", "kwh", "Expected kWh")
         return fig, "Estimate, not measured: same month in past years, assuming normal weather.", \
-            "Estimate for the next 12 months"
+            "Estimate for the next 12 months", spec
 
     # 2. how accurate is the model
     if has(q, ["accura", "how close", "real vs", "actual vs", "error", "off by", "model", "prediction"]):
@@ -80,7 +83,9 @@ def chart_for(question, df, raw=None):
         lr["what"] = lr["what"].map({"kwh": "Real", "pred": label})
         fig = px.bar(lr, x="month", y="value", color="what", barmode="group", category_orders={"month": list(r["month"])},
                      color_discrete_map={"Real": GREEN, label: AMBER}, labels={"month": "", "value": "kWh", "what": ""})
-        return tidy(fig), "Green = what the roofs really made, orange = " + label.lower() + ".", "Real vs predicted"
+        spec = {"kind": "group", "data": lr, "x": "month", "y": "value", "color": "what", "order": list(r["month"]),
+                "colors": {"Real": GREEN, label: AMBER}, "ylabel": "kWh"}
+        return tidy(fig), "Green = what the roofs really made, orange = " + label.lower() + ".", "Real vs predicted", spec
 
     # 3. price / affordability
     if has(q, ["price", "cost", "afford", "market", "cheap", "expensive", "cent", "pay"]):
@@ -100,7 +105,11 @@ def chart_for(question, df, raw=None):
         fig.update_traces(textposition="outside")
         fig.update_xaxes(type="category")
         fig.update_yaxes(range=[0, both["cents"].max() * 1.2])
-        return tidy(fig), "Market = Alberta wholesale price; real bills add delivery fees.", "BVGEC's price vs the market"
+        spec = {"kind": "group", "data": both, "x": "year", "y": "cents", "color": "what",
+                "order": sorted(both["year"].unique()), "ylabel": "¢ per kWh", "fmt": "{:.1f}¢",
+                "colors": {"BVGEC (fixed)": AMBER, "Market (average)": CORAL}}
+        return tidy(fig), "Market = Alberta wholesale price; real bills add delivery fees.", \
+            "BVGEC's price vs the market", spec
 
     # 4. CO2
     if has(q, ["co2", "co₂", "carbon", "emission", "saved", "save", "avoid", "climate", "pollut"]):
@@ -115,8 +124,10 @@ def chart_for(question, df, raw=None):
             fig.update_layout(showlegend=False)
             fig.update_xaxes(range=[0, 950])
             fig.update_yaxes(categoryorder="array", categoryarray=list(src["source"])[::-1])
+            spec = {"kind": "hbar", "names": list(src["source"]), "values": list(src["g"]), "fmt": "{:.0f} g",
+                    "colors": [GREEN, CORAL, "#A9B8AE", "#6E7F75"], "ylabel": "g CO₂ per kWh"}
             return tidy(fig, 320), "Solar, gas and coal: IPCC 2014 life-cycle values. Grid: Government of Alberta.", \
-                "Grams of CO₂ per kWh"
+                "Grams of CO₂ per kWh", spec
         d = by_site(df, sites)
         if years:
             d = d[d["year"].isin(years)]
@@ -124,11 +135,11 @@ def chart_for(question, df, raw=None):
                 return None
             d = d.groupby(["date", "site_name"], as_index=False)["co2_g"].sum()
             d["month"] = d["date"].dt.strftime("%b %y")
-            return stacked(d, "month", "co2_g", "Grams of CO₂ saved"), \
-                "CO₂ saved = kWh × (Alberta grid − 41 g solar).", "CO₂ saved each month"
+            fig, spec = stacked(d, "month", "co2_g", "Grams of CO₂ saved")
+            return fig, "CO₂ saved = kWh × (Alberta grid − 41 g solar).", "CO₂ saved each month", spec
         y = by_site(yearly(df), sites)
-        return stacked(y, "year", "co2_g", "Grams of CO₂ saved"), \
-            "CO₂ saved = kWh × (Alberta grid − 41 g solar).", "CO₂ saved each year"
+        fig, spec = stacked(y, "year", "co2_g", "Grams of CO₂ saved")
+        return fig, "CO₂ saved = kWh × (Alberta grid − 41 g solar).", "CO₂ saved each year", spec
 
     # 5. seasons / best month
     if not years and has(q, ["season", "summer", "winter", "best month", "worst month", "lowest", "highest",
@@ -138,7 +149,10 @@ def chart_for(question, df, raw=None):
         fig = px.bar(d, x="month_name", y="kwh", color="site_name", color_discrete_map=COLORS,
                      category_orders={"month_name": MONTHS},
                      labels={"month_name": "", "kwh": "Average kWh", "site_name": "Site"})
-        return tidy(fig), "Average of every year in the file, for each calendar month.", "An average month at each site"
+        spec = {"kind": "stacked", "data": d[["month_name", "site_name", "kwh"]], "x": "month_name", "y": "kwh",
+                "color": "site_name", "order": MONTHS, "ylabel": "Average kWh"}
+        return tidy(fig), "Average of every year in the file, for each calendar month.", \
+            "An average month at each site", spec
 
     # 6. a specific year
     if years:
@@ -147,11 +161,13 @@ def chart_for(question, df, raw=None):
         if len(d) == 0:
             return None
         d = d.assign(month=d["date"].dt.strftime("%b %y"))
-        return stacked(d, "month", "kwh", "kWh"), "Real kWh from BVGEC's meters.", "Electricity made each month"
+        fig, spec = stacked(d, "month", "kwh", "kWh")
+        return fig, "Real kWh from BVGEC's meters.", "Electricity made each month", spec
 
     # 7. production in general, or a site
     if sites or has(q, ["kwh", "energy", "electric", "power", "produc", "generat", "made", "make", "total"]):
         y = by_site(yearly(df), sites)
-        return stacked(y, "year", "kwh", "kWh"), "Real kWh from BVGEC's meters.", "Electricity made each year"
+        fig, spec = stacked(y, "year", "kwh", "kWh")
+        return fig, "Real kWh from BVGEC's meters.", "Electricity made each year", spec
 
     return None
