@@ -1,4 +1,5 @@
 import io
+import re
 from datetime import date
 import pandas as pd
 import matplotlib
@@ -204,4 +205,71 @@ def build_pdf(df, raw=None):
                             topMargin=0.7 * inch, bottomMargin=0.7 * inch,
                             title="BVGEC Solar Generation and CO2 Savings Report", author="BVGEC Clean Energy Dashboard")
     doc.build(story)
+    return buf.getvalue()
+
+
+def month_pdf(site, when, facts, same, note=""):
+    # one-page pdf for the month picked on the Prediction page
+    # facts: list of (label, value, sub); same: that calendar month in every year (year, kwh, bar)
+    styles = getSampleStyleSheet()
+    h1 = ParagraphStyle("h1", parent=styles["Title"], fontSize=18, leading=22, alignment=0, spaceAfter=4)
+    h2 = ParagraphStyle("h2", parent=styles["Heading2"], fontSize=13, spaceBefore=10, spaceAfter=4)
+    body = ParagraphStyle("body", parent=styles["BodyText"], fontSize=10, leading=14)
+    small = ParagraphStyle("small", parent=body, fontSize=8.5, leading=11, textColor=colors.HexColor("#555555"))
+
+    story = [Paragraph(f"Month check: {site}, {when:%B %Y}", h1),
+             Paragraph(f"Bow Valley Green Energy Cooperative · made {date.today():%B %d, %Y}", small),
+             Spacer(1, 10)]
+
+    rows = [[Paragraph("<font color='white'><b>What</b></font>", body),
+             Paragraph("<font color='white'><b>Value</b></font>", body),
+             Paragraph("<font color='white'><b>Note</b></font>", body)]]
+    def plain(text):
+        # pdf fonts can't draw emoji, so drop them (keep CO2 as CO<sub>2</sub>)
+        return re.sub(r"[^\x00-\u024F]", "", text.replace("CO₂", "CO2")).strip().replace("CO2", CO2)
+
+    for label, value, sub in facts:
+        rows.append([Paragraph(plain(label), body), Paragraph(f"<b>{plain(value)}</b>", body),
+                     Paragraph(plain(sub), body)])
+    t = Table(rows, colWidths=[1.6 * inch, 2.0 * inch, 3.1 * inch])
+    t.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E3A2B")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.HexColor("#F2F5F2"), colors.white]),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CCCCCC")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.append(t)
+    if note:
+        story.append(Spacer(1, 6))
+        story.append(Paragraph(f"<b>BVGEC's note for this month:</b> {note}", body))
+
+    # same month in every year, picked one highlighted
+    fig, ax = plt.subplots(figsize=(8, 3.2))
+    xs = [str(y) for y in same["year"]]
+    cols = ["#F4B23E" if b != "Real" else "#9AA59F" for b in same["bar"]]
+    ax.bar(xs, same["kwh"], color=cols)
+    for x, v in zip(xs, same["kwh"]):
+        ax.text(x, v, short(v), ha="center", va="bottom", fontsize=9)
+    ax.set_title(f"{when:%B} at {site}, every year (orange = this month)", fontsize=11, loc="left")
+    ax.set_ylabel("kWh")
+    clean_axes(ax)
+    story.append(KeepTogether([Paragraph(f"{when:%B} in other years", h2), fig_to_image(fig)]))
+
+    story.append(Paragraph("How to read this", h2))
+    for line in [
+        "On track = within 10% of the prediction. Much lower = more than 25% below, worth checking for snow, "
+        "shade or a fault.",
+        "Prediction = our model if the file has it, otherwise the average of the same month in earlier years.",
+        f"{CO2} saved = kWh × (Alberta grid g/kWh − {SOLAR} g/kWh for solar).",
+        "Future months are estimates, not measured values, and assume normal weather.",
+    ]:
+        story.append(Paragraph("• " + line, body))
+    story.append(Spacer(1, 10))
+    story.append(Paragraph("Made with the BVGEC Clean Energy Dashboard. Contains BVGEC data; share only as BVGEC allows.",
+                           small))
+
+    buf = io.BytesIO()
+    SimpleDocTemplate(buf, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.7 * inch,
+                      bottomMargin=0.7 * inch, title=f"BVGEC month check {site} {when:%B %Y}").build(story)
     return buf.getvalue()
