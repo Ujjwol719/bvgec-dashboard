@@ -83,13 +83,40 @@ def make_pdf(df, raw):
     return build_pdf(df, raw)
 
 
-def pdf_button(df, key="pdf"):
-    # one-click summary report for members and funders
+def chat_pdf_bytes(df):
+    # rebuild the chat pdf only when the chat changes (charts take a second to draw)
+    chat = st.session_state.get("chat") or []
+    key = (st.session_state.get("data_name"), tuple(m["text"] for m in chat))
+    if st.session_state.get("chat_pdf_key") != key:
+        from report import chat_pdf
+        st.session_state.chat_pdf = chat_pdf(chat, df)
+        st.session_state.chat_pdf_key = key
+    return st.session_state.chat_pdf
+
+
+def chat_pdf_button(df, where=st, key="chat_pdf"):
+    # download the chat as a pdf (questions, answers, charts, facts)
+    chat = st.session_state.get("chat") or []
+    if not any(m["role"] == "assistant" for m in chat):
+        where.caption("📄 Chat report: ask a question in **Ask the Data** first.")
+        return
+    try:
+        pdf = chat_pdf_bytes(df)
+    except Exception as e:
+        where.warning("Couldn't make the chat PDF: " + str(e))
+        return
+    where.download_button("📄 Chat report (PDF)", pdf, f"BVGEC_chat_{df['date'].max():%Y_%m}.pdf", "application/pdf",
+                          key=key, help="Every question you asked, the answers, the charts and the facts behind them")
+
+
+def report_buttons(df):
+    # sidebar on every page, so nobody has to scroll to find them
+    st.sidebar.markdown("**Reports**")
+    chat_pdf_button(df, st.sidebar, key="chat_pdf_side")
     try:
         pdf = make_pdf(df, st.session_state.get("data"))
+        st.sidebar.download_button("📊 Summary report (PDF)", pdf, f"BVGEC_summary_{df['date'].max():%Y_%m}.pdf",
+                                   "application/pdf", key="summary_pdf_side",
+                                   help="Key numbers and charts: energy, next 12 months, CO₂ saved, price, accuracy")
     except Exception as e:
-        st.warning("Couldn't make the PDF report: " + str(e))
-        return
-    name = f"BVGEC_report_{df['date'].max():%Y_%m}.pdf"
-    st.download_button("📄 Download PDF report", pdf, name, "application/pdf", key=key,
-                       help="Key numbers and charts: energy, next 12 months, CO₂ saved, price, prediction accuracy")
+        st.sidebar.warning("Couldn't make the summary PDF: " + str(e))
