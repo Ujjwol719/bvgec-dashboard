@@ -1,7 +1,7 @@
 import streamlit as st
 from style import page_header, how_to_read, card, cards, AMBER, GREEN, SKY
 from utils import need_data, chat_pdf_button
-from charts import chart_for
+from charts import chart_for, direct_answer
 from rag import build_docs, make_prompt, EMBED_MODEL, LLM_MODEL
 
 page_header("Ask the data", "Chat with your solar data",
@@ -98,6 +98,10 @@ if question:
     with st.chat_message("assistant"):
         with st.spinner("Finding facts and writing an answer..."):
             answer, ids, context = rag_chatbot(question)
+            # key number questions: use the code's answer so the number is always right
+            exact = direct_answer(question, df, st.session_state.get("data"))
+            if exact:
+                answer = exact
         st.write(answer)
         # matching chart drawn by code (not the AI), so the numbers are always right
         found = chart_for(question, df, st.session_state.get("data"))
