@@ -2,7 +2,7 @@ import re
 import pandas as pd
 import plotly.express as px
 from calc import yearly, forecast, model_check, typical_year, SOLAR
-from style import style_fig, add_totals, COLORS, AMBER, GREEN, SKY, CORAL
+from style import style_fig, add_totals, COLORS, AMBER, GREEN, CORAL
 
 # the chatbot uses this to pick a chart that matches the question.
 # simple keyword matching: reliable, and the numbers always come from code, not the AI
@@ -27,15 +27,28 @@ def by_site(fig_df, sites):
     return fig_df[fig_df["site_name"].isin(sites)] if sites else fig_df
 
 
-def stacked(d, x, y, ylabel, title):
-    fig = px.bar(d, x=x, y=y, color="site_name", color_discrete_map=COLORS, title=title,
+def tidy(fig, height=360):
+    # title is shown above the chart as text, so it can't sit on the legend.
+    # flat month labels with room at the bottom so they don't get cut off
+    style_fig(fig, height)
+    fig.update_xaxes(tickangle=0)
+    fig.update_layout(margin=dict(l=10, r=10, t=40, b=40))
+    return fig
+
+
+def stacked(d, x, y, ylabel):
+    # keep months in time order (plotly would order them by the first site otherwise)
+    order = list(d.sort_values("date")[x].unique()) if "date" in d.columns else sorted(d[x].unique())
+    fig = px.bar(d, x=x, y=y, color="site_name", color_discrete_map=COLORS, category_orders={x: order},
                  labels={x: "", y: ylabel, "site_name": "Site"}, hover_data={y: ":,.0f"})
     add_totals(fig, d, x, y)
-    return style_fig(fig, 360)
+    if "date" not in d.columns:
+        fig.update_xaxes(type="category")
+    return tidy(fig)
 
 
 def chart_for(question, df, raw=None):
-    # gives back (figure, caption) or None if no chart fits
+    # gives back (figure, caption, title) or None if no chart fits
     q = question.lower()
     sites = find_sites(q, df)
     years = [int(y) for y in re.findall(r"20\d\d", q)]
@@ -46,9 +59,10 @@ def chart_for(question, df, raw=None):
         f = by_site(forecast(df, 12, raw), sites)
         if len(f) == 0:
             return None
-        f = f.assign(month=f["date"].dt.strftime("%b %Y"))
-        fig = stacked(f, "month", "kwh", "Expected kWh", "Estimate for the next 12 months")
-        return fig, "Estimate, not measured: same month in past years, assuming normal weather."
+        f = f.assign(month=f["date"].dt.strftime("%b %y"))
+        fig = stacked(f, "month", "kwh", "Expected kWh")
+        return fig, "Estimate, not measured: same month in past years, assuming normal weather.", \
+            "Estimate for the next 12 months"
 
     # 2. how accurate is the model
     if has(q, ["accura", "how close", "real vs", "actual vs", "error", "off by", "model", "prediction"]):
@@ -61,11 +75,12 @@ def chart_for(question, df, raw=None):
         if len(rows) == 0:
             return None
         r = rows.groupby("date", as_index=False)[["kwh", "pred"]].sum().tail(12)
-        lr = r.melt(id_vars="date", value_vars=["kwh", "pred"], var_name="what", value_name="value")
+        r["month"] = r["date"].dt.strftime("%b %y")
+        lr = r.melt(id_vars="month", value_vars=["kwh", "pred"], var_name="what", value_name="value")
         lr["what"] = lr["what"].map({"kwh": "Real", "pred": label})
-        fig = px.bar(lr, x="date", y="value", color="what", barmode="group", title="Real vs predicted",
-                     color_discrete_map={"Real": GREEN, label: AMBER}, labels={"date": "", "value": "kWh", "what": ""})
-        return style_fig(fig, 360), "Green = what the roofs really made, orange = " + label.lower() + "."
+        fig = px.bar(lr, x="month", y="value", color="what", barmode="group", category_orders={"month": list(r["month"])},
+                     color_discrete_map={"Real": GREEN, label: AMBER}, labels={"month": "", "value": "kWh", "what": ""})
+        return tidy(fig), "Green = what the roofs really made, orange = " + label.lower() + ".", "Real vs predicted"
 
     # 3. price / affordability
     if has(q, ["price", "cost", "afford", "market", "cheap", "expensive", "cent", "pay"]):
@@ -78,38 +93,42 @@ def chart_for(question, df, raw=None):
         ym = m.groupby("year", as_index=False)["cents"].mean()
         ym["what"] = "Market (average)"
         both = pd.concat([yb[["year", "cents", "what"]], ym])
-        fig = px.bar(both, x="year", y="cents", color="what", barmode="group", title="BVGEC's price vs the market",
+        fig = px.bar(both, x="year", y="cents", color="what", barmode="group",
                      text=[f"{v:.1f}¢" for v in both["cents"]],
                      color_discrete_map={"BVGEC (fixed)": AMBER, "Market (average)": CORAL},
                      labels={"year": "", "cents": "¢ per kWh", "what": ""})
         fig.update_traces(textposition="outside")
         fig.update_xaxes(type="category")
-        return style_fig(fig, 360), "Market = Alberta wholesale price; real bills add delivery fees."
+        fig.update_yaxes(range=[0, both["cents"].max() * 1.2])
+        return tidy(fig), "Market = Alberta wholesale price; real bills add delivery fees.", "BVGEC's price vs the market"
 
     # 4. CO2
     if has(q, ["co2", "co₂", "carbon", "emission", "saved", "save", "avoid", "climate", "pollut"]):
         if has(q, ["grid", "gas", "coal", "per kwh", "compare", "vs", "dirty", "clean"]):
             g = df.loc[df["date"] == df["date"].max(), "grid"].iloc[0]
             src = pd.DataFrame({"source": ["BVGEC solar", "Alberta grid", "Natural gas", "Coal"], "g": [SOLAR, g, 490, 820]})
-            fig = px.bar(src, x="g", y="source", orientation="h", text="g", title="Grams of CO₂ per kWh",
+            fig = px.bar(src, x="g", y="source", orientation="h", text="g",
                          color="source", color_discrete_map={"BVGEC solar": GREEN, "Alberta grid": CORAL,
                                                              "Natural gas": "#A9B8AE", "Coal": "#6E7F75"},
                          labels={"g": "g CO₂ per kWh", "source": ""})
+            fig.update_traces(texttemplate="%{text:.0f} g", textposition="outside")
             fig.update_layout(showlegend=False)
+            fig.update_xaxes(range=[0, 950])
             fig.update_yaxes(categoryorder="array", categoryarray=list(src["source"])[::-1])
-            return style_fig(fig, 320), "Solar, gas and coal: IPCC 2014 life-cycle values. Grid: Government of Alberta."
+            return tidy(fig, 320), "Solar, gas and coal: IPCC 2014 life-cycle values. Grid: Government of Alberta.", \
+                "Grams of CO₂ per kWh"
         d = by_site(df, sites)
         if years:
             d = d[d["year"].isin(years)]
             if len(d) == 0:
                 return None
             d = d.groupby(["date", "site_name"], as_index=False)["co2_g"].sum()
-            d["month"] = d["date"].dt.strftime("%b %Y")
-            return stacked(d, "month", "co2_g", "Grams of CO₂ saved", "CO₂ saved each month"), \
-                "CO₂ saved = kWh × (Alberta grid − 41 g solar)."
+            d["month"] = d["date"].dt.strftime("%b %y")
+            return stacked(d, "month", "co2_g", "Grams of CO₂ saved"), \
+                "CO₂ saved = kWh × (Alberta grid − 41 g solar).", "CO₂ saved each month"
         y = by_site(yearly(df), sites)
-        return stacked(y, "year", "co2_g", "Grams of CO₂ saved", "CO₂ saved each year"), \
-            "CO₂ saved = kWh × (Alberta grid − 41 g solar)."
+        return stacked(y, "year", "co2_g", "Grams of CO₂ saved"), \
+            "CO₂ saved = kWh × (Alberta grid − 41 g solar).", "CO₂ saved each year"
 
     # 5. seasons / best month
     if not years and has(q, ["season", "summer", "winter", "best month", "worst month", "lowest", "highest",
@@ -117,9 +136,9 @@ def chart_for(question, df, raw=None):
         d = by_site(df, sites).groupby(["month", "site_name"], as_index=False)["kwh"].mean()
         d["month_name"] = d["month"].apply(lambda m: MONTHS[m - 1])
         fig = px.bar(d, x="month_name", y="kwh", color="site_name", color_discrete_map=COLORS,
-                     category_orders={"month_name": MONTHS}, title="An average month at each site",
+                     category_orders={"month_name": MONTHS},
                      labels={"month_name": "", "kwh": "Average kWh", "site_name": "Site"})
-        return style_fig(fig, 360), "Average of every year in the file, for each calendar month."
+        return tidy(fig), "Average of every year in the file, for each calendar month.", "An average month at each site"
 
     # 6. a specific year
     if years:
@@ -127,12 +146,12 @@ def chart_for(question, df, raw=None):
         d = d[d["year"].isin(years)]
         if len(d) == 0:
             return None
-        d = d.assign(month=d["date"].dt.strftime("%b %Y"))
-        return stacked(d, "month", "kwh", "kWh", "Electricity made each month"), "Real kWh from BVGEC's meters."
+        d = d.assign(month=d["date"].dt.strftime("%b %y"))
+        return stacked(d, "month", "kwh", "kWh"), "Real kWh from BVGEC's meters.", "Electricity made each month"
 
     # 7. production in general, or a site
     if sites or has(q, ["kwh", "energy", "electric", "power", "produc", "generat", "made", "make", "total"]):
         y = by_site(yearly(df), sites)
-        return stacked(y, "year", "kwh", "kWh", "Electricity made each year"), "Real kWh from BVGEC's meters."
+        return stacked(y, "year", "kwh", "kWh"), "Real kWh from BVGEC's meters.", "Electricity made each year"
 
     return None
