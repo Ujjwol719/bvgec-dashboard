@@ -171,3 +171,52 @@ def chart_for(question, df, raw=None):
         return fig, "Real kWh from BVGEC's meters.", "Electricity made each year", spec
 
     return None
+
+
+def direct_answer(question, df, raw=None):
+    # for the key number questions the code writes the answer itself, so the small AI model
+    # can't pick the wrong fact (it once gave TBT's total for "all sites, next 12 months")
+    q = question.lower()
+    sites = find_sites(q, df)
+    who = " and ".join(sites) if sites else "all BVGEC sites"
+    years = [int(y) for y in re.findall(r"20\d\d", q)]
+
+    # next 12 months / future
+    if has(q, ["next", "future", "will ", "forecast", "expect", "coming", "upcoming"]) or \
+            (years and max(years) > df["year"].max()):
+        f = by_site(forecast(df, 12, raw), sites)
+        if len(f) == 0:
+            return None
+        if years and max(years) > df["year"].max():
+            f = f[f["year"].isin(years)]
+            if len(f) == 0:
+                return None
+            span = f"the months of {', '.join(str(y) for y in years)} we can estimate ({f['date'].min():%b %Y} – {f['date'].max():%b %Y})"
+        else:
+            span = f"the next 12 months ({f['date'].min():%b %Y} – {f['date'].max():%b %Y})"
+        return (f"{who[0].upper() + who[1:]} should make about {f['kwh'].sum():,.0f} kWh in {span}, "
+                f"saving about {f['co2_g'].sum() / 1e6:,.1f} tonnes of CO₂ compared with Alberta's grid. "
+                f"This is an estimate, assuming normal weather.")
+
+    d = by_site(df, sites)
+    if years:
+        d = d[d["year"].isin(years)]
+    if len(d) == 0:
+        return None
+    when = f"in {', '.join(str(y) for y in years)}" if years else \
+        f"from {d['date'].min():%b %Y} to {d['date'].max():%b %Y}"
+
+    # CO2 saved
+    if has(q, ["co2", "co₂", "carbon", "emission", "saved", "save", "avoid"]) and \
+            not has(q, ["grid", "gas", "coal", "per kwh", "vs", "compare"]):
+        return (f"{who[0].upper() + who[1:]} saved about {d['co2_g'].sum() / 1e6:,.1f} tonnes of CO₂ "
+                f"({d['co2_g'].sum():,.0f} g) {when}, compared with Alberta's grid.")
+
+    # total energy (only for 'how much / total' questions, not a single month)
+    month_words = ["january", "february", "march", "april", "may ", "june", "july", "august", "september",
+                   "october", "november", "december", " jan ", " feb ", " mar ", " apr ", " jun ", " jul ",
+                   " aug ", " sep ", " oct ", " nov ", " dec "]
+    if has(q, ["how much", "total", "made", "make", "produc", "generat"]) and not has(q + " ", month_words) \
+            and has(q, ["kwh", "energy", "electric", "power", "produc", "generat", "made", "make"]):
+        return f"{who[0].upper() + who[1:]} made {d['kwh'].sum():,.0f} kWh {when}."
+    return None
