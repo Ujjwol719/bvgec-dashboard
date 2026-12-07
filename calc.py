@@ -50,9 +50,9 @@ def prepare(raw):
         df["grid_g_co2_per_kwh"] = df["year"].map(GRID)
     df["grid"] = pd.to_numeric(df["grid_g_co2_per_kwh"], errors="coerce")
 
-    if "co2_avoided_kg" not in df.columns:
-        df["co2_avoided_kg"] = df["kwh"] * (df["grid"] - SOLAR) / 1000
-    df["co2_kg"] = pd.to_numeric(df["co2_avoided_kg"], errors="coerce").fillna(0)
+    # always work out co2 ourselves so solar's own 41 g is taken off
+    # (the co2_avoided_kg column in the csv only used the grid number)
+    df["co2_kg"] = (df["kwh"] * (df["grid"] - SOLAR) / 1000).fillna(0)
     df["co2_g"] = df["co2_kg"] * 1000   # grams = kWh x (grid - solar) g/kWh
 
     for c in ["rate_per_kwh", "pool_price_kwh"]:
