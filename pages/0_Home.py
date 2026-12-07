@@ -9,8 +9,8 @@ from calc import forecast
 page_header(
     "Bow Valley Green Energy Cooperative",
     "Predicting Monthly Solar Generation and CO₂ Savings",
-    "BVGEC can't easily tell ahead of time how much electricity its roofs will make, or how much CO₂ that "
-    "saves. This dashboard shows both, and estimates the months ahead.")
+    "Solar output changes every month, so it's hard to know ahead of time how much electricity the roofs "
+    "will make, or how much CO₂ that avoids. This dashboard shows both, and estimates the months ahead.")
 
 df = st.session_state.get("df")
 
@@ -18,7 +18,7 @@ df = st.session_state.get("df")
 if df is None:
     st.markdown("<div class='hero'><div class='big'>Welcome! Let's look at some sunshine.</div>"
                 "<div class='small'>Upload a CSV with your monthly solar data and every page fills in by itself. "
-                "Nothing is saved: your file is only used while this tab is open.</div></div>",
+                "We don't save your file: it's only used while your session is open.</div></div>",
                 unsafe_allow_html=True)
     c1, c2, c3 = st.columns(3)
     c1.markdown("<div class='step'><div class='num'>1</div><div class='txt'>Download the template below, "
@@ -38,11 +38,11 @@ if len(df) == 0:
 # ---------- at a glance: the answer first, for volunteers and the board ----------
 end = df["date"].max()
 yr = df[df["date"] > end - pd.DateOffset(months=12)]   # last 12 months
-roofs = df["site_name"].nunique()                      # all sites picked in the sidebar
 tonnes = yr["co2_kg"].sum() / 1000
 nxt = forecast(df, 12, st.session_state.get("data"))
+# note: the next 12 months is the same-month average of past years (future sunlight isn't known yet)
 
-st.markdown(f"<div class='hero'><div class='big'>BVGEC's {roofs} roof{'s' if roofs != 1 else ''} made "
+st.markdown(f"<div class='hero'><div class='big'>BVGEC's roofs made "
             f"{yr['kwh'].sum():,.0f} kWh of clean electricity in the last 12 months and saved about "
             f"{tonnes:,.0f} tonnes of CO₂.</div><div class='small'>{yr['date'].min():%B %Y} to {end:%B %Y}"
             f" · compared with Alberta's power grid</div></div>", unsafe_allow_html=True)
@@ -51,7 +51,7 @@ glance = [card("Energy, last 12 months", f"{yr['kwh'].sum():,.0f} kWh", f"{yr['d
           card("CO₂ saved, last 12 months", f"{tonnes:,.1f} tonnes", "compared with Alberta's grid", AMBER,
                tip=f"{yr['co2_g'].sum():,.0f} grams")]
 if len(nxt) > 0:
-    glance.append(card("Next 12 months (estimate)", f"{nxt['kwh'].sum():,.0f} kWh", "if the weather is normal", SKY))
+    glance.append(card("Next 12 months (estimate)", f"{nxt['kwh'].sum():,.0f} kWh", "same month in past years, normal weather", SKY))
 cards(glance)
 
 # ---------- one chart: month by month, real then estimate ----------
