@@ -10,7 +10,8 @@ TEMPLATE = (
 )
 
 
-@st.cache_data
+# no cache here: the file is small, and a cache kept showing old co2 numbers
+# after calc.py changed
 def ready(raw):
     return prepare(raw)
 
