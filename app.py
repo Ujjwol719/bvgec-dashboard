@@ -27,5 +27,5 @@ st.session_state.df = df
 if df is not None and len(df) > 0:
     report_buttons(df)
 
-st.sidebar.caption("Nothing is saved. Your file is only used while this tab is open.")
+st.sidebar.caption("We don't save your file. It's only used while your session is open.")
 nav.run()
