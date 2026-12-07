@@ -257,11 +257,11 @@ def explain_sentence(site, when, info):
     diff = (info["real"] - info["pred"]) / info["pred"] * 100
     s += f"It really made {info['real']:,.0f} kWh ({abs(diff):.0f}% {'more' if diff >= 0 else 'less'}). "
     if diff < -25:
-        s += "That's much lower than expected, worth checking for snow, shade or a fault."
+        s += "That's much lower than expected, worth checking (snow, shade or a fault?)."
     elif diff < -10:
         s += "That's a bit low."
     elif diff >= 10:
         s += "Better than expected."
     else:
-        s += "That's within the normal range."
+        s += "That's within our normal range (±10%)."
     return s
