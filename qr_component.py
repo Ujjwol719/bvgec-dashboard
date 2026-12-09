@@ -7,8 +7,7 @@ def render_public_qr(
     caption: str = "Scan to view public analysis",
     width: int = 180,
     in_sidebar: bool = False,
-) -> None:
-    """Render a scannable QR code pointing to a public dashboard or analysis URL."""
+):
     qr = qrcode.QRCode(
         version=None,
         error_correction=qrcode.constants.ERROR_CORRECT_M,
