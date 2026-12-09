@@ -6,8 +6,8 @@ from utils import TEMPLATE
 from calc import forecast
 from qr_component import render_public_qr
 
-# Replace with your live hosted analysis URL
-PUBLIC_ANALYSIS_URL = "https://your-public-link.example.com/#analysis-section"
+# Replace with your live hosted analysis or dashboard URL
+PUBLIC_ANALYSIS_URL = "https://bvgec-dashboard-u5muesduaquljpytyhpmmu.streamlit.app"
 
 # the problem in one short line, under the title
 page_header(
