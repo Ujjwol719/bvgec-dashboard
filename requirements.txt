@@ -7,4 +7,4 @@ transformers
 sentence-transformers
 matplotlib
 reportlab
-qrcode[pil]
+qrcode[pil]>=7.4
