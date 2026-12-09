@@ -4,6 +4,10 @@ import streamlit as st
 from style import page_header, card, cards, how_to_read, style_fig, add_totals, AMBER, GREEN, SKY
 from utils import TEMPLATE
 from calc import forecast
+from qr_component import render_public_qr
+
+# Replace with your live hosted analysis URL
+PUBLIC_ANALYSIS_URL = "https://your-public-link.example.com/#analysis-section"
 
 # the problem in one short line, under the title
 page_header(
@@ -29,6 +33,15 @@ if df is None:
                 "menu: production, price, CO₂ and prediction.</div></div>", unsafe_allow_html=True)
     st.write("")
     st.download_button("Download the CSV template", TEMPLATE, "bvgec_template.csv", "text/csv")
+    st.divider()
+    st.subheader("Public Visitor Access")
+    st.write("Scan the QR code to open the public analysis directly on a phone.")
+    render_public_qr(
+        url=PUBLIC_ANALYSIS_URL,
+        caption="Scan to view public analysis",
+        width=190,
+        in_sidebar=False,
+    )
     st.stop()
 
 if len(df) == 0:
@@ -79,3 +92,14 @@ c2.page_link("pages/3_CO2_Avoided.py", label="CO₂ Saved", icon=":material/eco:
 c2.page_link("pages/4_Prediction.py", label="Check & Forecast", icon=":material/insights:")
 c3.page_link("pages/5_Ask_the_Data.py", label="Ask the Data", icon=":material/forum:")
 c3.page_link("pages/6_XAI.py", label="XAI: What drives it", icon=":material/psychology:")
+
+# ---------- public QR code ----------
+st.divider()
+st.subheader("Public Visitor Access")
+st.write("Scan the QR code to open the public analysis directly on a phone.")
+render_public_qr(
+    url=PUBLIC_ANALYSIS_URL,
+    caption="Scan to view public analysis",
+    width=190,
+    in_sidebar=False,
+)
