@@ -1,4 +1,5 @@
 import io
+from hmac import compare_digest
 from pathlib import Path
 
 import pandas as pd
@@ -33,6 +34,24 @@ def get_secret(name, default=None):
         return st.secrets.get(name, default)
     except StreamlitSecretNotFoundError:
         return default
+
+
+def passcode_gate():
+    real_data_available = bool(get_secret("public_data_csv")) or PRIVATE_REAL_CSV.exists()
+    if not real_data_available:
+        return
+
+    expected = get_secret("dashboard_passcode")
+    if not expected:
+        st.error("The dashboard passcode is not configured.")
+        st.stop()
+
+    entered = st.sidebar.text_input("Dashboard passcode", type="password")
+    if not entered:
+        st.stop()
+    if not compare_digest(entered, str(expected)):
+        st.sidebar.error("Incorrect passcode.")
+        st.stop()
 
 
 def load_public_raw():

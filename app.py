@@ -1,6 +1,6 @@
 import streamlit as st
 from style import inject, brand
-from utils import upload_box, site_filter, report_buttons
+from utils import upload_box, site_filter, report_buttons, passcode_gate
 
 PUBLIC_URL = "https://bvgec-dashboard-u5muesduaquljpytyhpmmu.streamlit.app"
 
@@ -20,6 +20,9 @@ pages = [
     st.Page("pages/6_XAI.py", title="XAI: What drives it", icon=":material/psychology:"),
 ]
 nav = st.navigation(pages)
+
+# real data is server-side; visitors need the passcode before any dashboard page runs
+passcode_gate()
 
 # data for every page: your uploaded file, or made-up sample data until you upload one
 df = upload_box()

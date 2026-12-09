@@ -52,7 +52,8 @@ but made-up numbers.
 The app code can stay public while the approved real CSV stays in Streamlit Secrets:
 
 1. In Streamlit Community Cloud, open **Manage app → Settings → Secrets**.
-2. Add a `public_data_csv` multiline string containing the approved CSV.
+2. Add a `dashboard_passcode` string and a `public_data_csv` multiline string containing
+   the approved CSV.
 3. Reboot the app.
 
 The secret is server-side and is not committed to GitHub. `.streamlit/secrets.toml` is ignored by Git.
@@ -67,7 +68,12 @@ public_data_csv = """
 site_name,year,month,actual_generation_kwh,note
 Approved Site,2024,1,1000,
 """
+
+dashboard_passcode = "choose-a-private-passcode"
 ```
+
+Visitors must enter `dashboard_passcode` before the dashboard runs. The passcode is
+stored only in Streamlit Secrets and is not committed to GitHub.
 
 Only put real BVGEC data in this secret after BVGEC has approved it for public display.
 
