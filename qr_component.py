@@ -18,7 +18,8 @@ def render_public_qr(
     qr.add_data(url)
     qr.make(fit=True)
     img = qr.make_image(fill_color="black", back_color="white")
-    pil_img = img.get_image()
+    # newer qrcode wraps the PIL image; older versions return it directly
+    pil_img = img.get_image() if hasattr(img, "get_image") else img
 
     if in_sidebar:
         st.sidebar.image(pil_img, caption=caption, width=width)
