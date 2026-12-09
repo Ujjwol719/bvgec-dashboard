@@ -36,6 +36,15 @@ def get_secret(name, default=None):
         return default
 
 
+def parse_secret_csv(secret_csv):
+    text = str(secret_csv).strip().lstrip("\ufeff")
+    if "\\n" in text and "\n" not in text:
+        text = text.replace("\\n", "\n").replace("\\r", "\r")
+    raw = pd.read_csv(io.StringIO(text), skipinitialspace=True)
+    raw.columns = [str(c).strip().lstrip("\ufeff") for c in raw.columns]
+    return raw
+
+
 def passcode_gate():
     real_data_available = bool(get_secret("public_data_csv")) or PRIVATE_REAL_CSV.exists()
     if not real_data_available:
@@ -62,7 +71,7 @@ def load_public_raw():
 
     if secret_csv:
         try:
-            raw = pd.read_csv(io.StringIO(secret_csv))
+            raw = parse_secret_csv(secret_csv)
             missing = check_columns(raw)
             if missing:
                 raise ValueError("missing columns: " + ", ".join(missing))
