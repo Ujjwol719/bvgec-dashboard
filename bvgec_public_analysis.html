@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BVGEC Public Dashboard &amp; Analysis QR</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7f5;
+      --surface: #ffffff;
+      --surface-alt: #eef4f0;
+      --text: #14221b;
+      --muted: #4b6156;
+      --accent: #157347;
+      --accent-dark: #0f5434;
+      --accent-soft: #dff2e8;
+      --border: #d5e2da;
+      --shadow: 0 8px 24px rgba(20, 34, 27, 0.06);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    header {
+      background: linear-gradient(135deg, #0f5434 0%, #198754 100%);
+      color: #ffffff;
+      padding: 2rem 1.25rem;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 0.9fr;
+      gap: 1.5rem;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+    }
+
+    h1 {
+      margin: 0 0 0.6rem;
+      font-size: clamp(1.6rem, 3.2vw, 2.35rem);
+      line-height: 1.2;
+    }
+
+    .hero-copy p {
+      margin: 0 0 1rem;
+      color: rgba(255, 255, 255, 0.92);
+      max-width: 60ch;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    button, .btn {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 0.65rem 1rem;
+      font-size: 0.92rem;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    button:active, .btn:active { transform: scale(0.99); }
+
+    .btn-light {
+      background: #ffffff;
+      color: var(--accent-dark);
+    }
+
+    .btn-outline-light {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover { background: var(--accent-dark); }
+
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .qr-card {
+      background: var(--surface);
+      color: var(--text);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    .qr-card h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1.1rem;
+    }
+
+    .qr-card p {
+      margin: 0 0 0.85rem;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    #qrcode-box {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #ffffff;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin: 0 auto 0.85rem;
+      min-height: 196px;
+    }
+
+    .url-controls {
+      display: flex;
+      gap: 0.45rem;
+      margin-bottom: 0.6rem;
+    }
+
+    input[type="url"], input[type="text"], select {
+      width: 100%;
+      padding: 0.55rem 0.7rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      color: var(--text);
+      background: #ffffff;
+    }
+
+    .qr-actions {
+      display: flex;
+      justify-content: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    main {
+      padding: 1.75rem 1.25rem 3rem;
+    }
+
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.4rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.3rem;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .kpi {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+    }
+
+    .kpi-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .kpi-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--accent-dark);
+      margin: 0.25rem 0;
+    }
+
+    .kpi-note {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .tab-btn {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.9fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    .chart-wrap {
+      position: relative;
+      min-height: 300px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.85rem;
+    }
+
+    .summary-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+    }
+
+    .summary-box h3 {
+      margin: 0 0 0.5rem;
+      font-size: 1.05rem;
+    }
+
+    .summary-box ul {
+      margin: 0.4rem 0 0;
+      padding-left: 1.15rem;
+    }
+
+    .summary-box li {
+      margin-bottom: 0.45rem;
+      font-size: 0.92rem;
+    }
+
+    .data-editor {
+      margin-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+    }
+
+    details summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--accent-dark);
+      margin-bottom: 0.65rem;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 150px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      padding: 0.75rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fcfdfb;
+      color: var(--text);
+    }
+
+    .status-msg {
+      font-size: 0.86rem;
+      color: var(--accent-dark);
+      font-weight: 600;
+      min-height: 1.2rem;
+      margin-top: 0.4rem;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 0 1.25rem 2rem;
+    }
+
+    @media (max-width: 860px) {
+      .hero-grid, .analysis-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media print {
+      header .btn-row, .url-controls, .qr-actions, .tabs, .data-editor, .no-print {
+        display: none !important;
+      }
+      body { background: #ffffff; }
+      .section-card, .qr-card { box-shadow: none; border: 1px solid #ccc; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <span class="badge">BVGEC Public Showcase &amp; QR Access</span>
+        <h1>Public Analysis &amp; Interactive Dashboard</h1>
+        <p>
+          Designed for public visitors, exhibitions, and classrooms. Scan the QR code to open the
+          public view on a phone or jump directly to the analysis section below.
+        </p>
+        <div class="btn-row">
+          <a class="btn btn-light" href="#analysis-section">Jump to Analysis</a>
+          <button class="btn btn-outline-light" type="button" onclick="window.print()">Print / Save PDF</button>
+        </div>
+      </div>
+
+      <aside class="qr-card" aria-label="QR Code for Public Analysis">
+        <h2>Scan to View Analysis</h2>
+        <p>Point a phone camera at the QR code to open the link below.</p>
+        <div id="qrcode-box"></div>
+        <div class="url-controls">
+          <input id="target-url" type="url" aria-label="Target URL for QR code" />
+          <button class="btn btn-primary" type="button" onclick="updateQrFromInput()">Update</button>
+        </div>
+        <div class="qr-actions">
+          <button class="btn btn-secondary" type="button" onclick="setAnalysisAnchorUrl()">Use #analysis-section</button>
+          <button class="btn btn-secondary" type="button" onclick="downloadQrPng()">Download QR PNG</button>
+        </div>
+        <div id="qr-status" class="status-msg" role="status"></div>
+      </aside>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="analysis-section" class="section-card" aria-labelledby="analysis-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="analysis-heading">Public Analysis Overview</h2>
+          <div class="kpi-note">Placeholder demonstration metrics — replace with your BVGEC dataset values below.</div>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Analysis metrics">
+          <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-metric="production">Production</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-metric="affordability">Affordability</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-metric="co2">CO₂ Avoided</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="analysis-grid">
+        <div class="chart-wrap">
+          <canvas id="analysis-chart"></canvas>
+        </div>
+        <div class="summary-box" id="insight-box"></div>
+      </div>
+
+      <div class="data-editor">
+        <details>
+          <summary>Customize Dashboard Data (JSON)</summary>
+          <p class="kpi-note">
+            Edit the sample JSON below and click <strong>Apply Data</strong> to update the KPIs, chart, and summary points live.
+          </p>
+          <textarea id="json-editor" aria-label="Dashboard dataset JSON"></textarea>
+          <div class="btn-row" style="margin-top: 0.65rem;">
+            <button class="btn btn-primary" type="button" onclick="applyJsonData()">Apply Data</button>
+            <button class="btn btn-secondary" type="button" onclick="resetJsonData()">Reset Sample Data</button>
+          </div>
+          <div id="data-status" class="status-msg" role="status"></div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    BVGEC Dashboard Public QR &amp; Analysis Page &bull; Ready for GitHub &amp; GitHub Pages hosting
+  </footer>
+
+  <script>
+    const DEFAULT_DATA = {
+      periods: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+      production: {
+        label: "Energy Production (kWh)",
+        unit: "kWh",
+        totalLabel: "18,450 kWh",
+        peakLabel: "3,620 kWh (Jun)",
+        avgLabel: "3,075 kWh / mo",
+        values: [2640, 2810, 3090, 3120, 3170, 3620],
+        insights: [
+          "Monthly output rises steadily from January through June as seasonal conditions improve.",
+          "June reaches the highest recorded monthly production in the sample series.",
+          "Replace these placeholder figures with outputs from your production pipeline."
+        ]
+      },
+      affordability: {
+        label: "Estimated Cost Savings ($)",
+        unit: "$",
+        totalLabel: "$2,768",
+        peakLabel: "$543 (Jun)",
+        avgLabel: "$461 / mo",
+        values: [396, 422, 464, 468, 476, 543],
+        insights: [
+          "Illustrative savings reflect reduced grid reliance across the six-month window.",
+          "Affordability gains track closely with higher generation months.",
+          "Adjust unit rates or tariff assumptions to reflect local pricing."
+        ]
+      },
+      co2: {
+        label: "Avoided CO₂ Emissions (kg)",
+        unit: "kg",
+        totalLabel: "7,380 kg",
+        peakLabel: "1,448 kg (Jun)",
+        avgLabel: "1,230 kg / mo",
+        values: [1056, 1124, 1236, 1248, 1268, 1448],
+        insights: [
+          "Estimated emissions avoided convert clean output using an illustrative grid factor.",
+          "Cumulative six-month reduction helps visitors grasp environmental impact at a glance.",
+          "Update emission factors to match your regional methodology."
+        ]
+      }
+    };
+
+    let currentData = structuredClone(DEFAULT_DATA);
+    let activeMetric = "production";
+    let qrInstance = null;
+    let chartInstance = null;
+
+    function getDefaultTargetUrl() {
+      if (window.location.protocol.startsWith("http")) {
+        const base = window.location.href.split("#")[0];
+        return `${base}#analysis-section`;
+      }
+      return "https://example.com/bvgec-dashboard#analysis-section";
+    }
+
+    function renderQrCode(url) {
+      const box = document.getElementById("qrcode-box");
+      box.innerHTML = "";
+      qrInstance = new QRCode(box, {
+        text: url,
+        width: 176,
+        height: 176,
+        colorDark: "#14221b",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    }
+
+    function updateQrFromInput() {
+      const input = document.getElementById("target-url");
+      const status = document.getElementById("qr-status");
+      const url = input.value.trim();
+      if (!url) {
+        status.textContent = "Please enter a valid URL first.";
+        return;
+      }
+      renderQrCode(url);
+      status.textContent = "QR code updated.";
+    }
+
+    function setAnalysisAnchorUrl() {
+      const input = document.getElementById("target-url");
+      input.value = getDefaultTargetUrl();
+      renderQrCode(input.value);
+      document.getElementById("qr-status").textContent = "Set to analysis anchor link.";
+    }
+
+    function downloadQrPng() {
+      const status = document.getElementById("qr-status");
+      const canvas = document.querySelector("#qrcode-box canvas");
+      const img = document.querySelector("#qrcode-box img");
+
+      let dataUrl = null;
+      if (canvas) {
+        dataUrl = canvas.toDataURL("image/png");
+      } else if (img && img.src) {
+        dataUrl = img.src;
+      }
+
+      if (!dataUrl) {
+        status.textContent = "QR image is not ready yet.";
+        return;
+      }
+
+      const link = document.createElement("a");
+      link.download = "bvgec-analysis-qr.png";
+      link.href = dataUrl;
+      link.click();
+      status.textContent = "Downloaded BVGEC analysis QR PNG.";
+    }
+
+    function renderAnalysis() {
+      const metricObj = currentData[activeMetric];
+      const kpiGrid = document.getElementById("kpi-grid");
+      kpiGrid.innerHTML = `
+        <div class="kpi">
+          <div class="kpi-label">Cumulative Total</div>
+          <div class="kpi-value">${metricObj.totalLabel}</div>
+          <div class="kpi-note">Across ${currentData.periods.length} reported periods</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Peak Period</div>
+          <div class="kpi-value">${metricObj.peakLabel}</div>
+          <div class="kpi-note">Highest value in current series</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Period Average</div>
+          <div class="kpi-value">${metricObj.avgLabel}</div>
+          <div class="kpi-note">Mean across active dataset</div>
+        </div>
+      `;
+
+      const insightBox = document.getElementById("insight-box");
+      insightBox.innerHTML = `
+        <h3>Key Takeaways: ${metricObj.label}</h3>
+        <p class="kpi-note">Summary highlights for public visitors scanning the QR code.</p>
+        <ul>${metricObj.insights.map(item => `<li>${item}</li>`).join("")}</ul>
+      `;
+
+      const ctx = document.getElementById("analysis-chart").getContext("2d");
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: currentData.periods,
+          datasets: [{
+            label: metricObj.label,
+            data: metricObj.values,
+            backgroundColor: "rgba(21, 115, 71, 0.78)",
+            borderColor: "#0f5434",
+            borderWidth: 1.5,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: true }
+          },
+          scales: {
+            y: { beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    function applyJsonData() {
+      const status = document.getElementById("data-status");
+      const raw = document.getElementById("json-editor").value;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.periods) || !parsed.production || !parsed.affordability || !parsed.co2) {
+          throw new Error("JSON must include periods, production, affordability, and co2.");
+        }
+        currentData = parsed;
+        renderAnalysis();
+        status.textContent = "Dashboard updated with custom data.";
+      } catch (err) {
+        status.textContent = "Invalid JSON: " + err.message;
+      }
+    }
+
+    function resetJsonData() {
+      currentData = structuredClone(DEFAULT_DATA);
+      document.getElementById("json-editor").value = JSON.stringify(DEFAULT_DATA, null, 2);
+      renderAnalysis();
+      document.getElementById("data-status").textContent = "Restored sample dataset.";
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          b.classList.remove("active");
+          b.setAttribute("aria-selected", "false");
+        });
+        btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
+        activeMetric = btn.dataset.metric;
+        renderAnalysis();
+      });
+    });
+
+    const initialUrl = getDefaultTargetUrl();
+    document.getElementById("target-url").value = initialUrl;
+    renderQrCode(initialUrl);
+    document.getElementById("json-editor").value = JSON.stringify(DEFAULT_DATA, null, 2);
+    renderAnalysis();
+  </script>
+</body>
+</html>
