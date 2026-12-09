@@ -2,6 +2,8 @@ import streamlit as st
 from style import inject, brand
 from utils import upload_box, site_filter, report_buttons
 
+PUBLIC_URL = "https://bvgec-dashboard-u5muesduaquljpytyhpmmu.streamlit.app"
+
 # app.py is the "router": theme, sidebar and upload run here once,
 # then st.navigation shows the page you picked
 st.set_page_config(page_title="BVGEC Clean Energy", page_icon="☀️", layout="wide")
@@ -19,13 +21,27 @@ pages = [
 ]
 nav = st.navigation(pages)
 
-# data for every page (None until a file is uploaded)
+# data for every page: your uploaded file, or made-up sample data until you upload one
 df = upload_box()
+
+# qr code right under the upload box, so phones can open the public dashboard
+try:
+    from qr_component import render_public_qr
+    st.sidebar.markdown("**Open on your phone**")
+    render_public_qr(PUBLIC_URL, caption="Scan to open this dashboard", width=150, in_sidebar=True)
+except Exception:
+    st.sidebar.caption("Dashboard link: " + PUBLIC_URL)   # qrcode not installed: show the link instead
+
 if df is not None:
     df = site_filter(df)
 st.session_state.df = df
 if df is not None and len(df) > 0:
     report_buttons(df)
+
+# small note on every page while the sample is showing
+if st.session_state.get("is_sample"):
+    st.info("You're looking at **made-up sample data**, not BVGEC's real numbers. "
+            "Upload your CSV in the sidebar under **Your data** to see your own.", icon=":material/info:")
 
 st.sidebar.caption("We don't save your file. It's only used while your session is open.")
 nav.run()
