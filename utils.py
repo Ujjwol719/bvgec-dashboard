@@ -1,8 +1,14 @@
+import io
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 from calc import prepare, check_columns, NEEDED
 from style import COLORS  # noqa: F401  (pages import COLORS from here too)
 from sample_data import make_sample, SAMPLE_NAME
+
+PRIVATE_REAL_CSV = Path("data/streamlit_dashboard_data.csv")
 
 # empty template people can download and fill in
 TEMPLATE = (
@@ -19,14 +25,55 @@ def ready(raw):
 
 @st.cache_data
 def sample_raw():
-    # made-up demo data, built once per server (see sample_data.py)
     return make_sample()
 
 
+def get_secret(name, default=None):
+    try:
+        return st.secrets.get(name, default)
+    except StreamlitSecretNotFoundError:
+        return default
+
+
+def load_public_raw():
+    secret_csv = get_secret("public_data_csv")
+    if not secret_csv:
+        public_data = get_secret("public_data", {})
+        secret_csv = public_data.get("csv") if hasattr(public_data, "get") else None
+
+    if secret_csv:
+        try:
+            raw = pd.read_csv(io.StringIO(secret_csv))
+            missing = check_columns(raw)
+            if missing:
+                raise ValueError("missing columns: " + ", ".join(missing))
+            return raw, "secret", "BVGEC public data"
+        except Exception as e:
+            st.sidebar.error("Couldn't load the public data secret: " + str(e))
+
+    try:
+        raw = pd.read_csv(PRIVATE_REAL_CSV)
+        missing = check_columns(raw)
+        if missing:
+            raise ValueError("missing columns: " + ", ".join(missing))
+        return raw, "real", "BVGEC real data"
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        st.sidebar.error("Couldn't load the private real dataset: " + str(e))
+
+    return sample_raw(), "sample", SAMPLE_NAME
+
+
+def reset_chat_for_data(key):
+    if st.session_state.get("chat_data_key") != key:
+        for name in ["chat", "rag_key", "rag_ids", "rag_emb", "chat_pdf", "chat_pdf_key"]:
+            st.session_state.pop(name, None)
+        st.session_state.chat_data_key = key
+
+
 def upload_box():
-    # runs once in app.py, so the upload box sits in the sidebar on every page.
-    # an uploaded file lives in session_state.user_data; until there is one we show made-up sample data.
-    # session_state.data is always the raw file the pages use (yours or the sample).
+    # runs once in app.py, so the upload box sits in the sidebar on every page
     st.sidebar.markdown("**Your data**")
     # changing this key empties the upload box
     if "up_key" not in st.session_state:
@@ -49,12 +96,21 @@ def upload_box():
                 st.session_state.user_name = up.name
 
     if "user_data" in st.session_state:
-        st.sidebar.success("Using: " + st.session_state.user_name)
+        raw = st.session_state.user_data
+        source = "user"
+        name = st.session_state.user_name
+        st.sidebar.success("Using: " + name)
         if st.sidebar.button("Remove my file"):
             del st.session_state["user_data"]
             st.session_state.pop("user_name", None)
             st.session_state.up_key += 1
             st.rerun()
+    else:
+        raw, source, name = load_public_raw()
+        if source in ("secret", "real"):
+            st.sidebar.success("Using: " + name)
+        elif source == "sample":
+            st.sidebar.caption("Using: " + name)
 
     with st.sidebar.expander("What should my CSV look like?"):
         st.write("Must have: " + ", ".join(NEEDED))
@@ -63,26 +119,17 @@ def upload_box():
                  "forecast_kwh (future months: leave actual_generation_kwh empty)")
         st.download_button("Download a template", TEMPLATE, "bvgec_template.csv", "text/csv")
 
-    # pick the active data: your file, or the sample
-    if "user_data" in st.session_state:
-        st.session_state.data = st.session_state.user_data
-        st.session_state.data_name = st.session_state.user_name
-        st.session_state.is_sample = False
-    else:
-        st.session_state.data = sample_raw()
-        st.session_state.data_name = SAMPLE_NAME
-        st.session_state.is_sample = True
-
-    # switched between sample and your file: start a fresh chat so old answers don't mix in
-    if st.session_state.get("last_data_name") != st.session_state.data_name:
-        st.session_state.last_data_name = st.session_state.data_name
-        st.session_state.chat = []
-
-    try:
-        return ready(st.session_state.data)
-    except Exception as e:
-        st.sidebar.error("Couldn't prepare this data: " + str(e))
+    if raw is None:
         return None
+
+    st.session_state.data = raw
+    st.session_state.data_name = name
+    st.session_state.data_source = source
+    st.session_state.is_sample = source == "sample"
+    data_key = (source, name, pd.util.hash_pandas_object(raw).sum())
+    reset_chat_for_data(data_key)
+
+    return ready(raw)
 
 
 def site_filter(df):
@@ -101,7 +148,7 @@ def need_data():
     # pages call this: give back the filtered data, or stop with a friendly note
     df = st.session_state.get("df")
     if df is None:
-        st.info("Couldn't load any data. Upload a CSV in the sidebar to see this page. Not sure of the format? "
+        st.info("Upload a CSV in the sidebar to see this page. Not sure of the format? "
                 "Open 'What should my CSV look like?' and download the template.")
         st.stop()
     if len(df) == 0:

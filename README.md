@@ -27,13 +27,49 @@ Every chart has a short "How to read this" note, and each site keeps the same co
 
 Privacy first: no data in this repo
 
-BVGEC's data is under a non-disclosure agreement, so this app is upload-only:
+BVGEC's data is under a non-disclosure agreement. The public app uses an approved
+public-data secret, the private real dataset, or a synthetic sample:
 
 You upload a CSV in the sidebar. It's used only while the browser tab is open.
 Nothing is saved, and no data files are stored in this repository (.gitignore blocks *.csv).
 Click Remove my file to clear it.
 
-For public demos, use the synthetic demo file (BVGEC_demo_solar_data.csv). It has the same columns but made-up numbers.
+For public demos, the app uses `data/bvgec_public_sample.csv`, which has the same columns
+but made-up numbers.
+
+### Public QR and session-data behavior
+
+- QR visitors see approved public data from Streamlit Secrets, then a local private dataset
+  `data/streamlit_dashboard_data.csv`, and otherwise the synthetic 3-site sample.
+- The QR code is in the sidebar under "Your data"; the main-page QR has been removed.
+- `session_state.data` holds the active file (upload, approved public secret, private real dataset or sample), while `session_state.user_data` holds only the upload.
+- Rows with a note are skipped in forecasts, so the sample notes are blank.
+- Switching between the sample and an uploaded file starts a fresh Ask the Data chat.
+- After uploading the files, reboot the app once from Manage app so the new modules load.
+
+### Showing approved real data to public visitors
+
+The app code can stay public while the approved real CSV stays in Streamlit Secrets:
+
+1. In Streamlit Community Cloud, open **Manage app → Settings → Secrets**.
+2. Add a `public_data_csv` multiline string containing the approved CSV.
+3. Reboot the app.
+
+The secret is server-side and is not committed to GitHub. `.streamlit/secrets.toml` is ignored by Git.
+If `public_data_csv` is absent or invalid, the app checks the local private dataset at
+`data/streamlit_dashboard_data.csv`, then loads the synthetic 3-site sample. The private
+dataset is ignored by Git and will not be uploaded to GitHub.
+
+The secret must use the same required columns as an upload:
+
+```toml
+public_data_csv = """
+site_name,year,month,actual_generation_kwh,note
+Approved Site,2024,1,1000,
+"""
+```
+
+Only put real BVGEC data in this secret after BVGEC has approved it for public display.
 
 CSV format
 

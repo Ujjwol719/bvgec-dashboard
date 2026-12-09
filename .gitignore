@@ -1,0 +1,3 @@
+.streamlit/secrets.toml
+*.csv
+!data/bvgec_public_sample.csv
